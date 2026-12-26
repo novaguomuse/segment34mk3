@@ -52,8 +52,18 @@ class Segment34App extends Application.AppBase {
         var provider = (Application.Properties.getValue("weatherProvider") as Number);
         if (provider == 1 || provider == 2) {
             var interval = Application.Properties.getValue("owmRefreshInterval") as Number;
-            var hasData = Application.Storage.getValue("wx_last_update") != null;
-            Background.registerForTemporalEvent(new Time.Duration(hasData ? interval : 300));
+            var lastUpdate = Application.Storage.getValue("wx_last_update") as Number?;
+            if (lastUpdate != null) {
+                // Anchor to the last successful update. Re-registering a
+                // Duration on every onStart() resets the phase and can push
+                // the next fetch out indefinitely.
+                var next = (lastUpdate as Number) + interval;
+                var now = Time.now().value();
+                if (next <= now) { next = now + 300; }
+                Background.registerForTemporalEvent(new Time.Moment(next));
+            } else {
+                Background.registerForTemporalEvent(new Time.Duration(300));
+            }
         } else {
             Background.deleteTemporalEvent();
         }

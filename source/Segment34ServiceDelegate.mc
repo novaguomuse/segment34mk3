@@ -62,6 +62,9 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
         var lastUpdate = Application.Storage.getValue("wx_last_update") as Number?;
         var interval = Application.Properties.getValue("owmRefreshInterval") as Number;
         if (lastUpdate != null && now - lastUpdate < interval && !locationChangedSignificantly(lat, lon)) {
+            // Reschedule for when the interval actually expires instead of
+            // waiting another full Duration period.
+            Background.registerForTemporalEvent(new Time.Moment((lastUpdate as Number) + interval));
             return;
         }
 
