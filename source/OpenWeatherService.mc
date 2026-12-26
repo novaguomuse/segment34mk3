@@ -11,13 +11,17 @@ class OpenWeatherService {
 
     hidden var _lat as Float = 0.0;
     hidden var _lon as Float = 0.0;
+    hidden var _apiKey as String = "";
 
     function initialize() {}
 
-    // Fire both current-conditions and forecast requests simultaneously.
+    // Chain the forecast request from the current-conditions callback.
+    // Firing both in parallel leaves forecast failure silent and can lose
+    // the forecast callback when the background process ends first.
     function fetchWeather(lat as Float, lon as Float, apiKey as String) as Void {
         _lat = lat;
         _lon = lon;
+        _apiKey = apiKey;
         Communications.makeWebRequest(
             "https://api.openweathermap.org/data/2.5/weather",
             { "lat" => lat, "lon" => lon, "appid" => apiKey, "units" => "metric" },
@@ -25,14 +29,24 @@ class OpenWeatherService {
               :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON },
             method(:onCurrentResponse)
         );
+    }
+
+    hidden function fetchForecast() as Void {
+        if (_apiKey.length() == 0) { return; }
         var cnt = RainForecast.isEnabled() ? 24 : 8;
         Communications.makeWebRequest(
             "https://api.openweathermap.org/data/2.5/forecast",
-            { "lat" => lat, "lon" => lon, "appid" => apiKey, "units" => "metric", "cnt" => cnt },
+            { "lat" => _lat, "lon" => _lon, "appid" => _apiKey, "units" => "metric", "cnt" => cnt },
             { :method => Communications.HTTP_REQUEST_METHOD_GET,
               :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON },
             method(:onForecastResponse)
         );
+    }
+
+    hidden function scheduleNext(success as Boolean) as Void {
+        var interval = Application.Properties.getValue("owmRefreshInterval") as Number;
+        var delay = success ? interval : 300;
+        Background.registerForTemporalEvent(new Time.Moment(Time.now().value() + delay));
     }
 
     // Receives current-conditions JSON from OWM and stores it in Application.Storage
@@ -44,7 +58,9 @@ class OpenWeatherService {
             return;
         }
         if (responseCode != 200 || data == null) {
-            // Network error or server error — keep cached data, do not touch wx_error.
+            // Keep cached data, surface the failure, still try forecast.
+            Application.Storage.setValue("wx_error", "OWM: CURRENT FAILED");
+            fetchForecast();
             return;
         }
         Application.Storage.deleteValue("wx_error");
@@ -118,17 +134,24 @@ class OpenWeatherService {
         cc_data["timestamp"] = now;
         Application.Storage.setValue("current_conditions", cc_data);
         Application.Storage.setValue("wx_last_update", now);
-        var interval = Application.Properties.getValue("owmRefreshInterval") as Number;
-        Background.registerForTemporalEvent(new Time.Duration(interval));
+        fetchForecast();
     }
 
     // Receives 3-hour forecast JSON from OWM and stores it in Application.Storage.
     function onForecastResponse(responseCode as Number, data as Dictionary?) as Void {
         //System.println(["OWM onForecastResponse", responseCode, data]);
-        if (responseCode != 200 || data == null) { return; }
+        if (responseCode != 200 || data == null) {
+            Application.Storage.setValue("wx_error", "OWM: FORECAST FAILED");
+            scheduleNext(false);
+            return;
+        }
 
         var list = data.get("list") as Array?;
-        if (list == null || list.size() == 0) { return; }
+        if (list == null || list.size() == 0) {
+            Application.Storage.setValue("wx_error", "OWM: FORECAST FAILED");
+            scheduleNext(false);
+            return;
+        }
 
         var size = list.size();
         var hfCount = (size < 8) ? size : 8;
@@ -227,8 +250,6 @@ class OpenWeatherService {
         if (dailyHigh != null) { Application.Storage.setValue("owm_forecast_high", dailyHigh); }
         if (dailyLow  != null) { Application.Storage.setValue("owm_forecast_low",  dailyLow); }
 
-        // Patch high/low and precipitationChance into current_conditions if it
-        // already exists (i.e. onCurrentResponse ran first).
         var firstPop = (hf_data.size() > 0) ? hf_data[0].get("precipitationChance") : null;
         var cc = Application.Storage.getValue("current_conditions") as Dictionary?;
         if (cc != null) {
@@ -237,6 +258,8 @@ class OpenWeatherService {
             if (dailyLow  != null) { cc["lowTemperature"]  = dailyLow  as Number; }
             Application.Storage.setValue("current_conditions", cc);
         }
+        Application.Storage.deleteValue("wx_error");
+        scheduleNext(true);
     }
 
     // Maps OWM weather code to Garmin Weather.Condition enum (0–53).

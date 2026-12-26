@@ -36,11 +36,12 @@ class Segment34App extends Application.AppBase {
 
     function onSettingsChanged() as Void {
         // Reset weather service state so the next temporal event fetches immediately.
+        // Keep the cached forecast values (rain_forecast, owm_forecast_*) until
+        // that fetch lands: current_conditions is kept and displayed meanwhile,
+        // so deleting only some forecast values leaves e.g. a stale
+        // precipitation chance ("p") next to a blank next-rain field ("x").
         Application.Storage.deleteValue("wx_last_update");
         Application.Storage.deleteValue("wx_error");
-        Application.Storage.deleteValue("owm_forecast_high");
-        Application.Storage.deleteValue("owm_forecast_low");
-        Application.Storage.deleteValue("rain_forecast");
         updateTemporalEvent();
         if (mView != null) {
             mView.onSettingsChanged();

@@ -109,3 +109,13 @@ function testOwmRainChanceIsRounded(logger as Test.Logger) as Boolean {
     Background.deleteTemporalEvent();
     return ok;
 }
+
+(:test)
+function testOwmForecastFailureIsSurfaced(logger as Test.Logger) as Boolean {
+    Application.Storage.deleteValue("wx_error");
+    new OpenWeatherService().onForecastResponse(500, null);
+    var err = Application.Storage.getValue("wx_error") as String?;
+    Application.Storage.deleteValue("wx_error");
+    Background.deleteTemporalEvent();
+    return err != null && err.equals("OWM: FORECAST FAILED");
+}
