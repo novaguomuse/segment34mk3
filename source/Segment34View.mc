@@ -1299,8 +1299,12 @@ class Segment34View extends WatchUi.WatchFace {
                 dc.setColor(theme.colors[moon], Graphics.COLOR_TRANSPARENT);
                 dc.drawText(centerX, yn3 + ((top_data_height + tinyDataHeight) / 2) + 2, fontMoon, values[:dataMoon], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             } else {
-                // Top 2 fields: Just values (larger)
-                if(top_data_height == marginY) { top_field_font = fontSmallData; }
+                // Top 2 fields: Just values (larger). Top labels hidden:
+                // value uses small-data font and moves up into label space.
+                if(top_data_height == marginY) {
+                    top_field_font = fontSmallData;
+                    top_data_height = 2;
+                }
                 dc.drawText(centerX - top_field_center_offset, yn3 + top_data_height, top_field_font, values[:dataTopLeft], Graphics.TEXT_JUSTIFY_RIGHT);
                 dc.drawText(centerX + top_field_center_offset, yn3 + top_data_height, top_field_font, values[:dataTopRight], Graphics.TEXT_JUSTIFY_LEFT);
             }
