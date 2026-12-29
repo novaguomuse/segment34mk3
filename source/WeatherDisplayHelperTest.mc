@@ -234,3 +234,11 @@ function testEarliestFetchTime(logger as Test.Logger) as Boolean {
         && Segment34App.earliestFetchTime(now, now - 240) == now + 60
         && Segment34App.earliestFetchTime(now, now) == now + 300;
 }
+
+(:test)
+function testTopPairString(logger as Test.Logger) as Boolean {
+    return Segment34View.topPairString("51F", "04:58").equals("51F  04:58")
+        && Segment34View.topPairString("", "04:58").equals("04:58")
+        && Segment34View.topPairString("51F", "").equals("51F")
+        && Segment34View.topPairString("", "").equals("");
+}

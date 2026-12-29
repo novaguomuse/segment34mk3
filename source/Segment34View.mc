@@ -81,6 +81,7 @@ class Segment34View extends WatchUi.WatchFace {
     hidden var fontClockOutline as WatchUi.FontResource?;
     hidden var fontLabel as WatchUi.FontResource?;
     hidden var fontTinyData as WatchUi.FontResource?;
+    hidden var fontTopData as WatchUi.FontResource?;
     hidden var fontSmallData as WatchUi.FontResource?;
     hidden var fontAODData as WatchUi.FontResource?;
     hidden var fontBottomData as WatchUi.FontResource?;
@@ -776,6 +777,7 @@ class Segment34View extends WatchUi.WatchFace {
             fontSmallData = loadFontVariant(Rez.Fonts.led, Rez.Fonts.led_inbetween, Rez.Fonts.led_lines, propSmallFontVariant);
             fontBottomData = loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propBottomFontVariant);
             fontLabel = Application.loadResource(Rez.Fonts.storre);
+            fontTopData = loadFontVariant(Rez.Fonts.led, Rez.Fonts.led_inbetween, Rez.Fonts.led_lines, propSmallFontVariant);
             fontAODData = Application.loadResource(Rez.Fonts.led);
             fontBattery = fontTinyData;
 
@@ -792,6 +794,7 @@ class Segment34View extends WatchUi.WatchFace {
             fontSmallData = loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propSmallFontVariant);
             fontBottomData = loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propBottomFontVariant);
             fontLabel = fontTinyData;
+            fontTopData = loadFontVariant(Rez.Fonts.led, Rez.Fonts.led_inbetween, Rez.Fonts.led_lines, propSmallFontVariant);
             fontAODData = Application.loadResource(Rez.Fonts.led_big);
             fontBattery = Application.loadResource(Rez.Fonts.led_lines);
 
@@ -1262,6 +1265,12 @@ class Segment34View extends WatchUi.WatchFace {
 
     // === DRAW CHAIN ===
 
+    static function topPairString(left as String, right as String) as String {
+        if(left.length() == 0) { return right; }
+        if(right.length() == 0) { return left; }
+        return left + "  " + right;
+    }
+
     hidden function drawWatchface(dc as Dc, now as Gregorian.Info, aod as Boolean, values as Dictionary, skipClear as Boolean) as Void {
         // Clear
         dc.setColor(theme.colors[bg], theme.colors[bg]);
@@ -1299,14 +1308,16 @@ class Segment34View extends WatchUi.WatchFace {
                 dc.setColor(theme.colors[moon], Graphics.COLOR_TRANSPARENT);
                 dc.drawText(centerX, yn3 + ((top_data_height + tinyDataHeight) / 2) + 2, fontMoon, values[:dataMoon], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             } else {
-                // Top 2 fields: Just values (larger). Top labels hidden:
-                // value uses small-data font and moves up into label space.
                 if(top_data_height == marginY) {
-                    top_field_font = fontSmallData;
-                    top_data_height = 2;
+                    // Top labels hidden: in-between font (led 20, vs tiny 13
+                    // and small-data 27), pair drawn as one centered string
+                    // so neither field clips the round edge.
+                    var pairFont = (fontTopData != null) ? fontTopData : fontTinyData;
+                    dc.drawText(centerX, yn3 + 4, pairFont, topPairString(values[:dataTopLeft] as String, values[:dataTopRight] as String), Graphics.TEXT_JUSTIFY_CENTER);
+                } else {
+                    dc.drawText(centerX - top_field_center_offset, yn3 + top_data_height, top_field_font, values[:dataTopLeft], Graphics.TEXT_JUSTIFY_RIGHT);
+                    dc.drawText(centerX + top_field_center_offset, yn3 + top_data_height, top_field_font, values[:dataTopRight], Graphics.TEXT_JUSTIFY_LEFT);
                 }
-                dc.drawText(centerX - top_field_center_offset, yn3 + top_data_height, top_field_font, values[:dataTopLeft], Graphics.TEXT_JUSTIFY_RIGHT);
-                dc.drawText(centerX + top_field_center_offset, yn3 + top_data_height, top_field_font, values[:dataTopRight], Graphics.TEXT_JUSTIFY_LEFT);
             }
         }
 
