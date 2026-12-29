@@ -178,3 +178,59 @@ function testTomorrowWindow(logger as Test.Logger) as Boolean {
     var w = RainForecast.tomorrowWindow(now, -8 * 3600);
     return w[0] == 1798617600 && w[1] == w[0] + 5 * 3600 && w[2] == w[0] + 22 * 3600;
 }
+
+// --- Robust v1.0.2 coverage ---
+
+(:test)
+function testSmartWeatherAllDynamicNamesFit17(logger as Test.Logger) as Boolean {
+    var now = 100000;
+    var ids = [200, 300, 500, 501, 502, 511, 520, 600, 601, 602, 701, 711, 721, 741, 800, 801, 802, 803, 804];
+    for (var i = 0; i < ids.size(); i++) {
+        var alone = WeatherDisplayHelper.formatSmartWeatherLine(ids[i], 53, null, now);
+        var withDry = WeatherDisplayHelper.formatSmartWeatherLine(ids[i], 53, [1, now + 10 * 3600, 0], now);
+        var withRain = WeatherDisplayHelper.formatSmartWeatherLine(ids[i], 53, [0, now + 10 * 3600, 80], now);
+        if (alone.length() > 17 || withDry.length() > 17 || withRain.length() > 17) { return false; }
+        if (alone.length() == 0) { return false; }
+    }
+    return WeatherDisplayHelper.conditionName(804, 20, false).equals("OVERCAST CLOUDS")
+        && WeatherDisplayHelper.conditionName(804, 20, true).equals("OVERCAST")
+        && WeatherDisplayHelper.conditionName(200, 6, true).equals("THUNDER")
+        && WeatherDisplayHelper.conditionName(300, 14, true).equals("DRIZZLE");
+}
+
+(:test)
+function testSmartWeatherTransitionBoundaries(logger as Test.Logger) as Boolean {
+    var now = 100000;
+    var mins = WeatherDisplayHelper.formatSmartWeatherLine(500, 14, [1, now + 45 * 60, 0], now);
+    var at24 = WeatherDisplayHelper.formatSmartWeatherLine(800, 0, [0, now + 24 * 3600, 80], now);
+    var past24 = WeatherDisplayHelper.formatSmartWeatherLine(800, 0, [0, now + 24 * 3600 + 60, 80], now);
+    var past = WeatherDisplayHelper.formatSmartWeatherLine(800, 0, [0, now - 60, 80], now);
+    var fallback = WeatherDisplayHelper.formatSmartWeatherLine(null, 20, null, now);
+    return mins.equals("LT RAIN DRY 45M")
+        && at24.equals("CLEAR RAIN 24H")
+        && past24.equals("CLEAR")
+        && past.equals("CLEAR")
+        && fallback.equals("OVERCAST CLOUDS");
+}
+
+(:test)
+function testTomorrowRainPmAndCaps(logger as Test.Logger) as Boolean {
+    var dayStart = 1798617600;
+    var pm = WeatherDisplayHelper.formatTomorrowWeatherLine(
+        [dayStart, 0, 0, 90, dayStart + 21 * 3600 + 8 * 3600, 3], dayStart, -8 * 3600);
+    var noon = WeatherDisplayHelper.formatTomorrowWeatherLine(
+        [dayStart, 0, 0, 90, dayStart + 12 * 3600 + 8 * 3600, 3], dayStart, -8 * 3600);
+    var unknown = WeatherDisplayHelper.formatTomorrowWeatherLine(
+        [dayStart, 0, 0, 0, 0, 53], dayStart, -8 * 3600);
+    return pm.equals("TMRW RAIN 9PM") && noon.equals("TMRW RAIN 12PM")
+        && unknown.length() <= 15;
+}
+
+(:test)
+function testEarliestFetchTime(logger as Test.Logger) as Boolean {
+    var now = 100000;
+    return Segment34App.earliestFetchTime(now, 0) == now
+        && Segment34App.earliestFetchTime(now, now - 600) == now
+        && Segment34App.earliestFetchTime(now, now - 240) == now + 60
+        && Segment34App.earliestFetchTime(now, now) == now + 300;
+}

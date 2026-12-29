@@ -354,8 +354,8 @@ class WeatherDisplayHelper {
             if (id >= 700 && id < 800) { return "FOG"; }
             if (id == 800) { return "CLEAR"; }
             if (id == 801) { return shortForm ? "FEW CLDS" : "FEW CLOUDS"; }
-            if (id == 802) { return shortForm ? "SCAT CLDS" : "SCATTERED CLOUDS"; }
-            if (id == 803) { return shortForm ? "BRKN CLDS" : "BROKEN CLOUDS"; }
+            if (id == 802) { return shortForm ? "SCAT CLD" : "SCATTERED CLOUDS"; }
+            if (id == 803) { return shortForm ? "BRKN CLD" : "BROKEN CLOUDS"; }
             if (id == 804) { return shortForm ? "OVERCAST" : "OVERCAST CLOUDS"; }
         }
         var longNames = [

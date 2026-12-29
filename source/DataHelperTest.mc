@@ -54,3 +54,11 @@ function testParseNextEventStart(logger as Test.Logger) as Boolean {
         && DataHelper.parseNextEventStart("", -8 * 3600) == 0
         && DataHelper.parseNextEventStart("2027-13-01 16:00", -8 * 3600) == 0;
 }
+
+(:test)
+function testEventTitleTimeFirstCap15(logger as Test.Logger) as Boolean {
+    var long = DataHelper.formatCalendarEventTitle("16:00", "A very long calendar event title here", 15);
+    var exact = DataHelper.formatCalendarEventTitle("09:30", "Dentist apt", 15);
+    return long.length() == 15 && long.substring(0, 5).equals("16:00")
+        && exact.equals("09:30 DENTIST A");
+}

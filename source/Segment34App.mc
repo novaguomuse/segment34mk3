@@ -55,6 +55,12 @@ class Segment34App extends Application.AppBase {
     // max(now, lastTemporalEvent + 300). This replaces the old
     // Duration(300) registration, whose periodic phase could add up to
     // 5 minutes of extra wait after a settings save.
+    // Pure: earliest valid temporal event given last event time (0 = none).
+    static function earliestFetchTime(now as Number, lastEvent as Number) as Number {
+        if (lastEvent > 0 && lastEvent + 300 > now) { return lastEvent + 300; }
+        return now;
+    }
+
     hidden function scheduleEarliestFetch() as Void {
         var provider = (Application.Properties.getValue("weatherProvider") as Number);
         if (provider != 1 && provider != 2) {
@@ -62,13 +68,12 @@ class Segment34App extends Application.AppBase {
             return;
         }
         var now = Time.now().value();
-        var next = now;
+        var lastValue = 0;
         if (Background has :getLastTemporalEventTime) {
             var lastEvent = Background.getLastTemporalEventTime();
-            if (lastEvent != null && lastEvent.value() + 300 > next) {
-                next = lastEvent.value() + 300;
-            }
+            if (lastEvent != null) { lastValue = lastEvent.value(); }
         }
+        var next = earliestFetchTime(now, lastValue);
         try {
             Background.registerForTemporalEvent(new Time.Moment(next));
         } catch (e) {
