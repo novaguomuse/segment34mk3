@@ -43,7 +43,7 @@ jobs:
           "$CIQ_CLI" agreement accept
           python3 tools/garmin_mfa_login.py
           "$CIQ_CLI" sdk set 9.3.1
-          "$CIQ_CLI" device download -d fr970 --include-fonts
+          "$CIQ_CLI" device download -m manifest.xml --include-fonts
           test -f "$HOME/.Garmin/ConnectIQ/Devices/fr970/compiler.json"
 
       - name: Build PRG
