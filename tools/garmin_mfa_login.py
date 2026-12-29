@@ -202,12 +202,34 @@ def main():
         url += (sep + "service=https%3A%2F%2Fsso.garmin.com%2Fsso%2Fembed"
                 "&clientId=ConnectIqSdkManager")
 
+    print(f"MFA form action path: "
+          f"{urllib.parse.urlparse(url).path}, fields: {sorted(data)}",
+          flush=True)
     status, html = session.request(url, data)
     ticket = TICKET_RE.search(html)
     if not ticket:
-        title = page_title(html)
-        raise SystemExit(
-            f"MFA submit failed: HTTP {status}, title: {title!r}")
+        status_match = STATUS_RE.search(html)
+        print(f"MFA response: HTTP {status}, title: {page_title(html)!r}, "
+              f"status var: {status_match.group(1) if status_match else None!r}, "
+              f"has ticket text: {'ticket' in html.lower()}, "
+              f"has ERROR: {'ERROR' in html}, length: {len(html)}",
+              flush=True)
+        # Session may now be authenticated; ask SSO for a ticket directly.
+        for retry_url in (
+            "https://sso.garmin.com/sso/embed?clientId=ConnectIqSdkManager"
+            "&locale=en_US"
+            "&service=https%3A%2F%2Fsso.garmin.com%2Fsso%2Fembed",
+            LOGIN_URL,
+        ):
+            status, html = session.request(retry_url)
+            ticket = TICKET_RE.search(html)
+            print(f"Ticket retry {urllib.parse.urlparse(retry_url).path}: "
+                  f"HTTP {status}, title: {page_title(html)!r}, "
+                  f"ticket found: {bool(ticket)}", flush=True)
+            if ticket:
+                break
+    if not ticket:
+        raise SystemExit("MFA submit produced no service ticket")
     store_token(exchange_ticket(session, ticket.group(1)))
 
 
