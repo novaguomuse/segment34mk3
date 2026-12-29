@@ -94,27 +94,29 @@ class Session:
 
 
 def wait_for_code():
-    token = os.environ.get("GITHUB_TOKEN", "")
-    repo = os.environ.get("GITHUB_REPOSITORY", "")
-    if not token or not repo:
-        raise SystemExit("MFA code needed but GITHUB_TOKEN/GITHUB_REPOSITORY unset")
-    url = f"https://api.github.com/repos/{repo}/actions/variables/GARMIN_MFA_CODE"
-    print("Garmin security code sent. Waiting for GARMIN_MFA_CODE variable...",
+    gist_id_file = Path(__file__).with_name("mfa_gist_id.txt")
+    if not gist_id_file.exists():
+        raise SystemExit("MFA code needed but tools/mfa_gist_id.txt missing")
+    gist_id = gist_id_file.read_text().strip()
+    url = f"https://api.github.com/gists/{gist_id}"
+    print("Garmin security code sent. Waiting for code channel...",
           flush=True)
     deadline = time.time() + 20 * 60
     while time.time() < deadline:
         req = urllib.request.Request(url, headers={
-            "Authorization": f"Bearer {token}",
             "Accept": "application/vnd.github+json",
+            "User-Agent": "segment34mk3-ci",
         })
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
-                value = json.loads(resp.read()).get("value", "").strip()
+                files = json.loads(resp.read()).get("files", {})
+            value = files.get("garmin-mfa-code.txt", {}).get(
+                "content", "").strip()
             if value and value != "waiting":
                 print("Security code received, submitting.", flush=True)
                 return value
         except Exception as err:  # keep polling, code window is 30 minutes
-            print(f"Variable poll failed ({err}); retrying.", flush=True)
+            print(f"Code channel poll failed ({err}); retrying.", flush=True)
         time.sleep(10)
     raise SystemExit("Timed out waiting for Garmin security code")
 
