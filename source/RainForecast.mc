@@ -63,6 +63,45 @@ class RainForecast {
         return [dayStart, dayStart + 5 * 3600, dayStart + 22 * 3600];
     }
 
+    // Derive tomorrow from OWM 3-hour forecast entries. No extra request.
+    // Returns [dayStart, 0, 0, maxPop, rainStart, condition, rainEnd] or null.
+    static function tomorrowFromEntries(entries as Array, now as Number,
+            tzOffsetSec as Number) as Array? {
+        var window = tomorrowWindow(now, tzOffsetSec);
+        var dayStart = window[0] as Number;
+        var start = window[1] as Number;
+        var end = window[2] as Number;
+        var maxPop = 0;
+        var rainStart = 0;
+        var rainEnd = 0;
+        var condition = 53;
+        var found = false;
+        for (var i = 0; i < entries.size(); i++) {
+            var e = entries[i] as Dictionary;
+            var t = e.get("forecastTime");
+            if (t == null) { continue; }
+            var time = t as Number;
+            if (time < start || time > end) { continue; }
+            found = true;
+            var pop = 0;
+            if (e.get("precipitationChance") != null) {
+                pop = e.get("precipitationChance") as Number;
+            }
+            if (pop >= maxPop) {
+                maxPop = pop;
+                if (e.get("condition") != null) {
+                    condition = e.get("condition") as Number;
+                }
+            }
+            if (rainStart == 0 && pop >= THRESHOLD) { rainStart = time; }
+            if (rainStart > 0 && rainEnd == 0 && time > rainStart && pop < THRESHOLD) {
+                rainEnd = time;
+            }
+        }
+        if (!found) { return null; }
+        return [dayStart, 0, 0, maxPop, rainStart, condition, rainEnd];
+    }
+
     static function isEnabled() as Boolean {
         // Smart weather line (field type 77) needs the rain transition too.
         var line1 = Application.Properties.getValue("weatherLine1Shows") as Number;

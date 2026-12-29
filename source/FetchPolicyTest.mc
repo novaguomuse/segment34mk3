@@ -25,3 +25,15 @@ function testFetchPolicySleepResume(logger as Test.Logger) as Boolean {
         && FetchPolicy.sleepResumeTime(midnight + 6 * 3600, tz, sleep, wake) == 0
         && FetchPolicy.sleepResumeTime(midnight + 12 * 3600, tz, sleep, wake) == 0;
 }
+
+(:test)
+function testTomorrowFromOwmEntries(logger as Test.Logger) as Boolean {
+    var midnight = 1798617600;
+    var entries = [
+        {"forecastTime" => midnight + 30 * 3600, "precipitationChance" => 80, "condition" => 3},
+        {"forecastTime" => midnight + 33 * 3600, "precipitationChance" => 20, "condition" => 20}
+    ] as Array;
+    var tomorrow = RainForecast.tomorrowFromEntries(entries, midnight + 12 * 3600, -8 * 3600);
+    return tomorrow != null && (tomorrow as Array)[4] == midnight + 30 * 3600
+        && (tomorrow as Array)[6] == midnight + 33 * 3600;
+}
