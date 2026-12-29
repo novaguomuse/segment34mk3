@@ -44,6 +44,68 @@ class FetchPolicy {
         return 0;
     }
 
+
+    // Upcoming sleep start epoch. If today's sleep start already passed,
+    // returns tomorrow's.
+    static function todaySleepStart(now as Number, tzOffsetSec as Number,
+            sleepSec as Number) as Number {
+        var localNow = now + tzOffsetSec;
+        var localMidnight = (localNow / 86400) * 86400;
+        var start = localMidnight + sleepSec - tzOffsetSec;
+        if (start <= now) { start += 86400; }
+        return start;
+    }
+
+    // Sleep start on the next local day relative to now. Before today's
+    // sleep start that is today+24h; after it, the upcoming start already
+    // falls tomorrow.
+    static function tomorrowSleepStart(now as Number, tzOffsetSec as Number,
+            sleepSec as Number) as Number {
+        var localNow = now + tzOffsetSec;
+        var localMidnight = (localNow / 86400) * 86400;
+        return localMidnight + 86400 + sleepSec - tzOffsetSec;
+    }
+
+    // 3h slots needed from now through tomorrow sleep start.
+    // Floor 8 (proven 24h payload), cap 16 to bound payload size.
+    // Invalid schedule falls back to proven 8.
+    static function forecastSlotCount(now as Number, tzOffsetSec as Number,
+            sleepSec as Number, wakeSec as Number) as Number {
+        if (sleepSec < 0 || wakeSec < 0 || sleepSec == wakeSec) { return 8; }
+        var horizon = tomorrowSleepStart(now, tzOffsetSec, sleepSec) - now;
+        if (horizon <= 0) { return 8; }
+        var slots = (horizon + 10799) / 10800;
+        if (slots < 8) { slots = 8; }
+        if (slots > 16) { slots = 16; }
+        return slots;
+    }
+
+    // Linear estimate from measured cnt=8 (4,120B) and cnt=24 (11,764B):
+    // about 478B per slot plus about 298B envelope.
+    static function estimatedForecastBytes(cnt as Number) as Number {
+        return 298 + 478 * cnt;
+    }
+
+    // One fallback to proven cnt=8, never loop.
+    static function shouldFallbackToEight(cnt as Number,
+            alreadyRetried as Boolean) as Boolean {
+        return cnt > 8 && !alreadyRetried;
+    }
+
+    // [sleepSec, wakeSec] from Garmin profile, or null if unavailable.
+    static function currentSchedule() as Array? {
+        try {
+            var profile = UserProfile.getProfile();
+            if (profile == null || profile.sleepTime == null || profile.wakeTime == null) {
+                return null;
+            }
+            return [(profile.sleepTime as Time.Duration).value(),
+                (profile.wakeTime as Time.Duration).value()];
+        } catch (e) {
+            return null;
+        }
+    }
+
     static function currentSleepResumeTime(now as Number) as Number {
         try {
             var profile = UserProfile.getProfile();

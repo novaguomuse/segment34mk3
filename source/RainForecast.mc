@@ -63,11 +63,27 @@ class RainForecast {
         return [dayStart, dayStart + 5 * 3600, dayStart + 22 * 3600];
     }
 
+    // [tomorrowLocalMidnight, wake-1h, sleepStart] epoch seconds tomorrow.
+    static function tomorrowWindowForSchedule(now as Number, tzOffsetSec as Number,
+            sleepSec as Number, wakeSec as Number) as Array {
+        var localNow = now + tzOffsetSec;
+        var localMidnight = (localNow / 86400) * 86400;
+        var dayStart = localMidnight - tzOffsetSec + 86400;
+        var start = dayStart + wakeSec - 3600;
+        var end = dayStart + sleepSec;
+        if (end <= start) { end += 86400; }
+        return [dayStart, start, end];
+    }
+
     // Derive tomorrow from OWM 3-hour forecast entries. No extra request.
     // Returns [dayStart, 0, 0, maxPop, rainStart, condition, rainEnd] or null.
     static function tomorrowFromEntries(entries as Array, now as Number,
             tzOffsetSec as Number) as Array? {
-        var window = tomorrowWindow(now, tzOffsetSec);
+        return tomorrowFromEntriesInWindow(entries, tomorrowWindow(now, tzOffsetSec));
+    }
+
+    static function tomorrowFromEntriesInWindow(entries as Array,
+            window as Array) as Array? {
         var dayStart = window[0] as Number;
         var start = window[1] as Number;
         var end = window[2] as Number;

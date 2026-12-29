@@ -37,3 +37,50 @@ function testTomorrowFromOwmEntries(logger as Test.Logger) as Boolean {
     return tomorrow != null && (tomorrow as Array)[4] == midnight + 30 * 3600
         && (tomorrow as Array)[6] == midnight + 33 * 3600;
 }
+
+(:test)
+function testDynamicForecastSlotCount(logger as Test.Logger) as Boolean {
+    var midnight = 1798617600;
+    var tz = -8 * 3600;
+    var sleep = 22 * 3600;
+    var wake = 7 * 3600;
+    // 15:00 today to 22:00 tomorrow = 31h -> 11 slots.
+    // 06:00 today to 22:00 tomorrow = 40h -> 14 slots.
+    // 21:00 today to 22:00 tomorrow = 25h -> 9 slots, floored by ceil.
+    // 23:00 today: tomorrow sleep is 23h away -> minimum 8 slots.
+    return FetchPolicy.forecastSlotCount(midnight + 15 * 3600, tz, sleep, wake) == 11
+        && FetchPolicy.forecastSlotCount(midnight + 6 * 3600, tz, sleep, wake) == 14
+        && FetchPolicy.forecastSlotCount(midnight + 21 * 3600, tz, sleep, wake) == 9
+        && FetchPolicy.forecastSlotCount(midnight + 23 * 3600, tz, sleep, wake) == 8
+        && FetchPolicy.forecastSlotCount(midnight + 12 * 3600, tz, -1, wake) == 8;
+}
+
+(:test)
+function testDynamicForecastHorizonAndEstimate(logger as Test.Logger) as Boolean {
+    var midnight = 1798617600;
+    var tz = -8 * 3600;
+    return FetchPolicy.tomorrowSleepStart(midnight + 15 * 3600, tz, 22 * 3600)
+            == midnight + 46 * 3600
+        && FetchPolicy.todaySleepStart(midnight + 15 * 3600, tz, 22 * 3600)
+            == midnight + 22 * 3600
+        && FetchPolicy.estimatedForecastBytes(8) == 4122
+        && FetchPolicy.estimatedForecastBytes(14) == 6990;
+}
+
+(:test)
+function testForecastFallbackDecision(logger as Test.Logger) as Boolean {
+    return FetchPolicy.shouldFallbackToEight(14, false)
+        && !FetchPolicy.shouldFallbackToEight(14, true)
+        && !FetchPolicy.shouldFallbackToEight(8, false)
+        && !FetchPolicy.shouldFallbackToEight(7, false);
+}
+
+(:test)
+function testTomorrowWindowWakeMinusOneToSleep(logger as Test.Logger) as Boolean {
+    var midnight = 1798617600;
+    var window = RainForecast.tomorrowWindowForSchedule(
+        midnight + 15 * 3600, -8 * 3600, 22 * 3600, 7 * 3600);
+    return window[0] == midnight + 24 * 3600
+        && window[1] == midnight + 30 * 3600
+        && window[2] == midnight + 46 * 3600;
+}

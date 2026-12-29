@@ -13,6 +13,8 @@ class OpenWeatherService {
     hidden var _lat as Float = 0.0;
     hidden var _lon as Float = 0.0;
     hidden var _apiKey as String = "";
+    hidden var _forecastCnt as Number = 8;
+    hidden var _fallbackTried as Boolean = false;
 
     function initialize() {}
 
@@ -33,13 +35,25 @@ class OpenWeatherService {
     }
 
     hidden function fetchForecast() as Void {
-        if (_apiKey.length() == 0) { return; }
-        // Always 8 entries (24h). 24 entries is ~11.8KB of JSON, which the
-        // background process cannot hold as a Dictionary: on device the
-        // forecast callback returns an error (OWM: FORECAST FAILED) while
-        // the 8-entry request (~4.1KB) succeeds. RainForecast therefore
-        // decides within 24h or reports DRY/RAIN 1D+.
+        _fallbackTried = false;
         var cnt = 8;
+        var schedule = FetchPolicy.currentSchedule();
+        if (schedule != null) {
+            cnt = FetchPolicy.forecastSlotCount(Time.now().value(),
+                System.getClockTime().timeZoneOffset,
+                schedule[0] as Number, schedule[1] as Number);
+        }
+        fetchForecastWithCount(cnt);
+    }
+
+    // Dynamic cnt covers now through tomorrow sleep start, typically
+    // 11-14 slots (estimated 5.6-7.0KB). 24 entries (~11.8KB) failed on
+    // device; 8 entries (~4.1KB) is proven. On dynamic failure, retry
+    // once at cnt=8. Normal cycle is exactly 2 requests: current plus
+    // this forecast. Fallback is a third request only after failure.
+    hidden function fetchForecastWithCount(cnt as Number) as Void {
+        if (_apiKey.length() == 0) { return; }
+        _forecastCnt = cnt;
         Communications.makeWebRequest(
             "https://api.openweathermap.org/data/2.5/forecast",
             { "lat" => _lat, "lon" => _lon, "appid" => _apiKey, "units" => "metric", "cnt" => cnt },
@@ -47,6 +61,16 @@ class OpenWeatherService {
               :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON },
             method(:onForecastResponse)
         );
+    }
+
+    hidden function forecastFailed(responseCode as Number) as Void {
+        if (FetchPolicy.shouldFallbackToEight(_forecastCnt, _fallbackTried)) {
+            _fallbackTried = true;
+            fetchForecastWithCount(8);
+            return;
+        }
+        Application.Storage.setValue("wx_error", "OWM FCST " + responseCode.toString());
+        scheduleNext(false);
     }
 
     hidden function scheduleNext(success as Boolean) as Void {
@@ -155,22 +179,21 @@ class OpenWeatherService {
     function onForecastResponse(responseCode as Number, data as Dictionary?) as Void {
         //System.println(["OWM onForecastResponse", responseCode, data]);
         if (responseCode != 200 || data == null) {
-            Application.Storage.setValue("wx_error", "OWM FCST " + responseCode.toString());
-            scheduleNext(false);
+            forecastFailed(responseCode);
             return;
         }
 
         var list = data.get("list") as Array?;
         if (list == null || list.size() == 0) {
-            Application.Storage.setValue("wx_error", "OWM: FORECAST FAILED");
-            scheduleNext(false);
+            forecastFailed(responseCode);
             return;
         }
 
         var size = list.size();
         var hfCount = (size < 8) ? size : 8;
         var hf_data = [] as Array<Dictionary>;
-        for (var i = 0; i < hfCount; i++) {
+        var allEntries = [] as Array<Dictionary>;
+        for (var i = 0; i < size; i++) {
             var entry = list[i] as Dictionary;
             var tmp = {} as Dictionary;
 
@@ -216,7 +239,8 @@ class OpenWeatherService {
             }
             if (precipMm > 0.0f) { tmp["precipitationAmount"] = precipMm; }
 
-            hf_data.add(tmp);
+            allEntries.add(tmp);
+            if (i < hfCount) { hf_data.add(tmp); }
         }
 
         Application.Storage.setValue("hourly_forecast", hf_data);
@@ -227,6 +251,12 @@ class OpenWeatherService {
         var dailyLow  = null as Number?;
         var rf = RainForecast.isEnabled() ? new RainForecast() : null;
         var rfDecided = false;
+        var schedule = FetchPolicy.currentSchedule();
+        var todayEnd = 0;
+        if (schedule != null) {
+            todayEnd = FetchPolicy.todaySleepStart(Time.now().value(),
+                System.getClockTime().timeZoneOffset, schedule[0] as Number);
+        }
         for (var i = 0; i < size; i++) {
             var entry = list[i] as Dictionary;
             if (i < 8) {
@@ -248,7 +278,12 @@ class OpenWeatherService {
                 var dt = entry.get("dt");
                 var pop = entry.get("pop");
                 if (dt != null && pop != null) {
-                    rfDecided = (rf as RainForecast).feed(dt as Number, Math.round((pop as Float) * 100).toNumber());
+                    // Today line only through today sleep start.
+                    if (todayEnd == 0 || (dt as Number) < todayEnd) {
+                        rfDecided = (rf as RainForecast).feed(dt as Number, Math.round((pop as Float) * 100).toNumber());
+                    } else {
+                        rfDecided = true;
+                    }
                 }
             }
             if (i >= 7 && (rf == null || rfDecided)) {
@@ -274,8 +309,16 @@ class OpenWeatherService {
         }
         Application.Storage.deleteValue("wx_error");
         if (RainForecast.isSmartTomorrowEnabled()) {
-            var tomorrow = RainForecast.tomorrowFromEntries(hf_data,
-                Time.now().value(), System.getClockTime().timeZoneOffset);
+            var now = Time.now().value();
+            var tz = System.getClockTime().timeZoneOffset;
+            var tomorrow = null as Array?;
+            if (schedule != null) {
+                tomorrow = RainForecast.tomorrowFromEntriesInWindow(allEntries,
+                    RainForecast.tomorrowWindowForSchedule(now, tz,
+                        schedule[0] as Number, schedule[1] as Number));
+            } else {
+                tomorrow = RainForecast.tomorrowFromEntries(allEntries, now, tz);
+            }
             if (tomorrow != null) {
                 Application.Storage.setValue("tomorrow_weather", tomorrow);
             }
