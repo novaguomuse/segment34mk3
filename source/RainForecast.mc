@@ -39,7 +39,7 @@ class RainForecast {
     }
 
     // Smart context line (field type 79) needs tomorrow daytime weather.
-    static function isSmartContextEnabled() as Boolean {
+    static function isSmartTomorrowEnabled() as Boolean {
         var line1 = Application.Properties.getValue("weatherLine1Shows") as Number;
         if (line1 == 79) { return true; }
         var line2 = Application.Properties.getValue("weatherLine2Shows") as Number;
@@ -51,7 +51,7 @@ class RainForecast {
     }
 
     static function isExtendedForecastEnabled() as Boolean {
-        return isEnabled() || isSmartContextEnabled();
+        return isEnabled() || isSmartTomorrowEnabled();
     }
 
     // [tomorrowLocalMidnight, windowStart, windowEnd] epoch seconds.

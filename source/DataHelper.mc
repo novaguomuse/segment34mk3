@@ -442,22 +442,13 @@ class DataHelper {
         return val;
     }
 
-    // Calendar complication longLabel, used as event title after value.
-    function getCalendarLongLabel() as String {
-        try {
-            var c = Complications.getComplication(new Complications.Id(Complications.COMPLICATION_TYPE_CALENDAR_EVENTS));
-            if (c != null && c.longLabel != null) { return c.longLabel as String; }
-        } catch(e) {}
-        return "";
-    }
-
-    // Next calendar event: value time plus longLabel title (field 78).
-    // Manual nextEventTitle setting overrides longLabel when set.
+    // Next calendar event time, manual title only (field 78).
+    // Garmin longLabel is generic Next Event, proven on device.
     function getCalendarEventTitleVal(width as Number) as String {
         var title = Application.Properties.getValue("nextEventTitle") as String?;
         var maxChars = (width >= 10) ? 15 : width;
         var useTitle = (title != null && (title as String).length() > 0)
-            ? title as String : getCalendarLongLabel();
+            ? title as String : "";
         return formatCalendarEventTitle(getCalendarEventVal(10), useTitle, maxChars);
     }
 
@@ -476,19 +467,6 @@ class DataHelper {
             line = line.substring(0, line.length() - 1);
         }
         return line;
-    }
-
-    // Smart context line (field type 79): next event title inside 24h,
-    // otherwise tomorrow weather. Garmin gives no event date or title,
-    // so the window uses the manual nextEventStart setting.
-    static function formatSmartContextLine(
-        eventLine as String, eventStart as Number, now as Number,
-        fallback as String) as String {
-        if (eventLine.length() > 0 && eventStart > 0) {
-            var diff = eventStart - now;
-            if (diff <= 24 * 3600 && diff >= -1800) { return eventLine; }
-        }
-        return fallback;
     }
 
     // Parse "YYYY-MM-DD HH:MM" local time to epoch seconds, 0 if invalid.

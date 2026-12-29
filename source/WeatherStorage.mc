@@ -101,9 +101,9 @@ class WeatherStorage {
                 }
             }
 
-            // Tomorrow aggregate for smart context fallback (field 79).
+            // Tomorrow aggregate for smart weather tomorrow (field 79).
             // Garmin daily pop is whole-day; no rain-start hour available.
-            if (RainForecast.isSmartContextEnabled() && (Weather has :getDailyForecast)) {
+            if (RainForecast.isSmartTomorrowEnabled() && (Weather has :getDailyForecast)) {
                 var tdf = Weather.getDailyForecast();
                 if (tdf != null) {
                     var tWindow = RainForecast.tomorrowWindow(

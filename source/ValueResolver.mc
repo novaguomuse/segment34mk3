@@ -235,36 +235,9 @@ class ValueResolver {
             if (complicationType == 76) { return _dataHelper.getSleepScoreFormatted(); }
             if (complicationType == 77) { return _weatherHelper.getSmartWeatherLine(); }
             if (complicationType == 78) { return _dataHelper.getCalendarEventTitleVal(width); }
-            if (complicationType == 79) { return getSmartContextLine(); }
+            if (complicationType == 79) { return _weatherHelper.getTomorrowWeatherLine(); }
         }
         return "";
-    }
-
-    hidden function getSmartContextLine() as String {
-        var title = Application.Properties.getValue("nextEventTitle") as String?;
-        var startStr = Application.Properties.getValue("nextEventStart") as String?;
-        var eventStart = (startStr != null)
-            ? DataHelper.parseNextEventStart(startStr as String, System.getClockTime().timeZoneOffset)
-            : 0;
-        var eventLine = "";
-        if (title != null && (title as String).length() > 0 && eventStart > 0) {
-            // Manual start time, so title and time always describe the same event.
-            eventLine = DataHelper.formatCalendarEventTitle(
-                (startStr as String).substring(11, 16), title as String, 15);
-        } else {
-            // Garmin calendar complication: value time plus longLabel title.
-            // No event date published, so a present value is shown as the
-            // next event; tomorrow weather only when no value.
-            var calTime = _dataHelper.getCalendarEventVal(10);
-            if (!calTime.equals("--:--")) {
-                eventLine = DataHelper.formatCalendarEventTitle(
-                    calTime, _dataHelper.getCalendarLongLabel(), 15);
-                eventStart = _nowMoment.value();
-            }
-        }
-        return DataHelper.formatSmartContextLine(
-            eventLine, eventStart, _nowMoment.value(),
-            _weatherHelper.getTomorrowWeatherLine());
     }
 
     hidden function getBarometricPressureFormatted(complicationType as Number, width as Number) as String {

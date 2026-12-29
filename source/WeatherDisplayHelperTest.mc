@@ -242,3 +242,17 @@ function testTopPairString(logger as Test.Logger) as Boolean {
         && Segment34View.topPairString("51F", "").equals("51F")
         && Segment34View.topPairString("", "").equals("");
 }
+
+(:test)
+function testTomorrowRainRangeCap15(logger as Test.Logger) as Boolean {
+    var dayStart = 1798617600;
+    var range = WeatherDisplayHelper.formatTomorrowWeatherLine(
+        [dayStart, 0, 0, 90, dayStart + 13 * 3600, 3, dayStart + 17 * 3600], dayStart, -8 * 3600);
+    var cross = WeatherDisplayHelper.formatTomorrowWeatherLine(
+        [dayStart, 0, 0, 90, dayStart + 19 * 3600, 3, dayStart + 21 * 3600], dayStart, -8 * 3600);
+    var longRange = WeatherDisplayHelper.formatTomorrowWeatherLine(
+        [dayStart, 0, 0, 90, dayStart + 20 * 3600, 3, dayStart + 23 * 3600], dayStart, -8 * 3600);
+    return range.equals("TMRW RAIN 5-9AM") && range.length() == 15
+        && cross.equals("TMRW RAIN 11AM")
+        && longRange.equals("TMRW RAIN 12PM") && longRange.length() <= 15;
+}

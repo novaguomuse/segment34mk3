@@ -168,8 +168,8 @@ class OpenMeteoService {
                 }
             }
         }
-        // Tomorrow daytime aggregate for smart context fallback (field 79).
-        if (RainForecast.isSmartContextEnabled() && daily != null) {
+        // Tomorrow daytime aggregate for smart weather tomorrow (field 79).
+        if (RainForecast.isSmartTomorrowEnabled() && daily != null) {
             var dTimes2 = daily.get("time") as Array?;
             var maxArr2 = daily.get("temperature_2m_max") as Array?;
             var minArr2 = daily.get("temperature_2m_min") as Array?;
@@ -183,6 +183,7 @@ class OpenMeteoService {
                 var winEnd = dayStart + 22 * 3600;
                 var maxPop = -1;
                 var rainStart = 0;
+                var rainEnd = 0;
                 for (var i = 0; i < allEntries.size(); i++) {
                     var entry = allEntries[i];
                     var ft = entry.get("forecastTime") as Number?;
@@ -191,6 +192,7 @@ class OpenMeteoService {
                     if ((ft as Number) < winStart || (ft as Number) >= winEnd) { continue; }
                     if ((pop as Number) > maxPop) { maxPop = pop as Number; }
                     if (rainStart == 0 && (pop as Number) >= 50) { rainStart = ft as Number; }
+                    else if (rainStart > 0 && rainEnd == 0 && (pop as Number) < 50) { rainEnd = ft as Number; }
                 }
                 if (maxPop < 0 && dPop2 != null && dPop2.size() > 1 && dPop2[1] != null) {
                     maxPop = (dPop2[1] as Numeric).toNumber();
@@ -204,7 +206,7 @@ class OpenMeteoService {
                     dayStart,
                     Math.round(maxArr2[1] as Float).toNumber(),
                     Math.round(minArr2[1] as Float).toNumber(),
-                    maxPop, rainStart, condition
+                    maxPop, rainStart, condition, rainEnd
                 ]);
             }
         }

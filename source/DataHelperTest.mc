@@ -20,32 +20,6 @@ function testCalendarEventTitleEmpty(logger as Test.Logger) as Boolean {
     return DataHelper.formatCalendarEventTitle("16:00", "  ", 15).equals("16:00");
 }
 
-// Smart context line: event title only inside the 24h window, else
-// tomorrow weather fallback. Args: eventLine, eventStart, now, fallback.
-
-(:test)
-function testSmartContextEventWithin24h(logger as Test.Logger) as Boolean {
-    var now = 1000000;
-    var line = DataHelper.formatSmartContextLine(
-        "16:00 DENTIST", now + 23 * 3600, now, "TMRW 62/48 20%");
-    return line.equals("16:00 DENTIST");
-}
-
-(:test)
-function testSmartContextEventOutside24hTomorrowWeather(logger as Test.Logger) as Boolean {
-    var now = 1000000;
-    var line = DataHelper.formatSmartContextLine(
-        "16:00 DENTIST", now + 25 * 3600, now, "TMRW 62/48 20%");
-    return line.equals("TMRW 62/48 20%");
-}
-
-(:test)
-function testSmartContextNoEventTomorrowWeather(logger as Test.Logger) as Boolean {
-    var now = 1000000;
-    return DataHelper.formatSmartContextLine("", 0, now, "TMRW 58/47 RAIN9A")
-        .equals("TMRW 58/47 RAIN9A");
-}
-
 (:test)
 function testParseNextEventStart(logger as Test.Logger) as Boolean {
     // 2027-01-01 16:00 at UTC-8 is 2027-01-02 00:00 UTC.

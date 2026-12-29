@@ -274,7 +274,7 @@ class OpenWeatherService {
             Application.Storage.setValue("current_conditions", cc);
         }
         Application.Storage.deleteValue("wx_error");
-        if (RainForecast.isSmartContextEnabled()) {
+        if (RainForecast.isSmartTomorrowEnabled()) {
             fetchTomorrow();
         } else {
             scheduleNext(true);
@@ -313,6 +313,7 @@ class OpenWeatherService {
                         maxPop = (dPops[1] as Numeric).toNumber();
                     }
                     var rainStart = 0;
+                    var rainEnd = 0;
                     if (hourly != null) {
                         var hTimes = hourly.get("time") as Array?;
                         var hPops = hourly.get("precipitation_probability") as Array?;
@@ -322,9 +323,9 @@ class OpenWeatherService {
                                 if (hTimes[i] == null || hPops[i] == null) { continue; }
                                 var ft = hTimes[i] as Number;
                                 var pop = (hPops[i] as Numeric).toNumber();
-                                if (ft >= dayStart + 5 * 3600 && ft < dayStart + 22 * 3600
-                                        && pop >= 50 && rainStart == 0) {
-                                    rainStart = ft;
+                                if (ft >= dayStart + 5 * 3600 && ft < dayStart + 22 * 3600) {
+                                    if (pop >= 50 && rainStart == 0) { rainStart = ft; }
+                                    else if (rainStart > 0 && rainEnd == 0 && pop < 50) { rainEnd = ft; }
                                 }
                             }
                         }
@@ -333,10 +334,10 @@ class OpenWeatherService {
                     if (codes != null && codes.size() > 1 && codes[1] != null) {
                         condition = OpenMeteoService.wmoCodeToGarmin((codes[1] as Numeric).toNumber());
                     }
-                    // [dayStart, high, low, maxPop, rainStart, conditionIdx]
+                    // [dayStart, high, low, maxPop, rainStart, conditionIdx, rainEnd]
                     // high/low unused by simplified line, kept 0.
                     Application.Storage.setValue("tomorrow_weather",
-                        [dayStart, 0, 0, maxPop, rainStart, condition]);
+                        [dayStart, 0, 0, maxPop, rainStart, condition, rainEnd]);
                 }
             }
         }

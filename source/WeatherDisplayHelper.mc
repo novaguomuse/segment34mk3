@@ -378,8 +378,8 @@ class WeatherDisplayHelper {
         return shortForm ? shortNames[condIdx] : longNames[condIdx];
     }
 
-    // Tomorrow fallback (smart context field 79), Line 1 budget 15 chars:
-    // TMRW RAIN 7AM, else TMRW + condition. No temp, percent, wind.
+    // Smart weather tomorrow (field 79), Line 1 budget 15 chars:
+    // TMRW RAIN 5-9AM / TMRW RAIN 7PM, else TMRW + condition.
     function getTomorrowWeatherLine() as String {
         if (_cachedTomorrowWeatherStr != null) { return _cachedTomorrowWeatherStr as String; }
         var stored = Application.Storage.getValue("tomorrow_weather") as Array?;
@@ -390,17 +390,33 @@ class WeatherDisplayHelper {
         return _cachedTomorrowWeatherStr as String;
     }
 
+    static function hourLabel(epoch as Number, tzOffsetSec as Number) as String {
+        var localHour = ((epoch + tzOffsetSec) % 86400) / 3600;
+        var suffix = (localHour < 12) ? "AM" : "PM";
+        var hour12 = localHour % 12;
+        if (hour12 == 0) { hour12 = 12; }
+        return hour12.toString() + suffix;
+    }
+
     static function formatTomorrowWeatherLine(
         stored as Array?, expectedDayStart as Number, tzOffsetSec as Number) as String {
         if (stored == null || stored.size() < 6) { return ""; }
         if ((stored[0] as Number) != expectedDayStart) { return ""; }
         var rainStart = stored[4] as Number;
         if (rainStart > 0) {
-            var localHour = ((rainStart + tzOffsetSec) % 86400) / 3600;
-            var suffix = (localHour < 12) ? "AM" : "PM";
-            var hour12 = localHour % 12;
-            if (hour12 == 0) { hour12 = 12; }
-            return "TMRW RAIN " + hour12.toString() + suffix;
+            var startLabel = hourLabel(rainStart, tzOffsetSec);
+            var rainEnd = (stored.size() > 6) ? stored[6] as Number : 0;
+            if (rainEnd > rainStart) {
+                var endLabel = hourLabel(rainEnd, tzOffsetSec);
+                // Same AM/PM: TMRW RAIN 5-9AM (15). Cross/no fit: start only.
+                if (startLabel.substring(startLabel.length() - 2, startLabel.length())
+                        .equals(endLabel.substring(endLabel.length() - 2, endLabel.length()))) {
+                    var range = "TMRW RAIN " + startLabel.substring(0, startLabel.length() - 2)
+                        + "-" + endLabel;
+                    if (range.length() <= 15) { return range; }
+                }
+            }
+            return "TMRW RAIN " + startLabel;
         }
         var name = conditionName(null, stored[5] as Number, true);
         var line = "TMRW " + name;
