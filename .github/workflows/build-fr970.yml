@@ -31,7 +31,19 @@ jobs:
           chmod +x "$CLI"
           echo "CIQ_CLI=$CLI" >> "$GITHUB_ENV"
 
+      - name: Restore cached SDK and device files
+        id: ciq-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.Garmin/ConnectIQ/Devices
+            ~/.Garmin/ConnectIQ/Sdks
+            ~/.Garmin/ConnectIQ/Fonts
+            ~/.Garmin/ConnectIQ/current-sdk.cfg
+          key: ciq-9.3.1-manifest-devices-v1
+
       - name: Accept agreement, log in, download SDK and fr970
+        if: steps.ciq-cache.outputs.cache-hit != 'true'
         env:
           GARMIN_USERNAME: ${{ secrets.GARMIN_USERNAME }}
           GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
@@ -74,5 +86,5 @@ jobs:
       - name: Delete Garmin token and device files from runner
         if: always()
         run: |
-          rm -rf "$HOME/.connect-iq-sdk-manager" "$HOME/.Garmin" \
+          rm -rf "$HOME/.connect-iq-sdk-manager" "$HOME/.Garmin/ConnectIQ/token.json" \
             /tmp/developer_key.pem /tmp/developer_key.der
