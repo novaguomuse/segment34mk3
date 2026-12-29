@@ -127,3 +127,54 @@ function testUvIndexIsRounded(logger as Test.Logger) as Boolean {
     Toybox.Application.Storage.deleteValue("hourly_forecast");
     return ok;
 }
+
+// --- Tests for simplified smart lines ---
+// Line 2 budget 17: dynamic condition + transition, blank second variable.
+// Line 1 budget 15: TMRW RAIN 7AM or TMRW + condition.
+
+(:test)
+function testSmartWeatherDynamicMapping(logger as Test.Logger) as Boolean {
+    var now = 100000;
+    var mod = WeatherDisplayHelper.formatSmartWeatherLine(501, 3, [1, now + 10 * 3600, 0], now);
+    var clear = WeatherDisplayHelper.formatSmartWeatherLine(800, 0, [0, now + 2 * 3600, 80], now);
+    var overcast = WeatherDisplayHelper.formatSmartWeatherLine(804, 20, null, now);
+    var noTrans = WeatherDisplayHelper.formatSmartWeatherLine(800, 0, [2, now + 3 * 86400, 0], now);
+    return mod.equals("MOD RAIN DRY 10H")
+        && clear.equals("CLEAR RAIN 2H")
+        && overcast.equals("OVERCAST CLOUDS")
+        && noTrans.equals("CLEAR");
+}
+
+(:test)
+function testTomorrowWeatherRainStart(logger as Test.Logger) as Boolean {
+    var dayStart = 1798617600;
+    var line = WeatherDisplayHelper.formatTomorrowWeatherLine(
+        [dayStart, 0, 0, 80, dayStart + 7 * 3600 + 8 * 3600, 3], dayStart, -8 * 3600);
+    return line.equals("TMRW RAIN 7AM");
+}
+
+(:test)
+function testTomorrowWeatherConditionOnly(logger as Test.Logger) as Boolean {
+    var dayStart = 1798617600;
+    var overcast = WeatherDisplayHelper.formatTomorrowWeatherLine(
+        [dayStart, 0, 0, 10, 0, 20], dayStart, -8 * 3600);
+    var clear = WeatherDisplayHelper.formatTomorrowWeatherLine(
+        [dayStart, 0, 0, 10, 0, 0], dayStart, -8 * 3600);
+    return overcast.equals("TMRW OVERCAST") && clear.equals("TMRW CLEAR");
+}
+
+(:test)
+function testTomorrowWeatherStaleDayBlank(logger as Test.Logger) as Boolean {
+    var dayStart = 1798617600;
+    return WeatherDisplayHelper.formatTomorrowWeatherLine(
+        [dayStart, 0, 0, 30, 0, 1], dayStart + 86400, -8 * 3600).equals("");
+}
+
+(:test)
+function testTomorrowWindow(logger as Test.Logger) as Boolean {
+    // 2026-12-29 09:23 PST = 17:23 UTC. Tomorrow local starts
+    // 2026-12-30 00:00 PST = 2026-12-30 08:00 UTC.
+    var now = 1798564980;
+    var w = RainForecast.tomorrowWindow(now, -8 * 3600);
+    return w[0] == 1798617600 && w[1] == w[0] + 5 * 3600 && w[2] == w[0] + 22 * 3600;
+}

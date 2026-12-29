@@ -332,6 +332,11 @@
     <string id="settings_weather_uv_index" scope="settings">Väder: UV-index</string>
     <string id="settings_weather_uv_index_max" scope="settings">Väder: Max UV-index (närmaste 8h)</string>
     <string id="settings_next_calendar_event" scope="settings">Tid för nästa kalenderhändelse</string>
+    <string id="settings_smart_weather" scope="settings">Smart väder (regn först)</string>
+    <string id="settings_next_calendar_event_title" scope="settings">Nästa kalenderhändelse med titel</string>
+    <string id="settings_next_event_title" scope="settings">Titel på nästa händelse (manuell)</string>
+    <string id="settings_smart_context" scope="settings">Smart kontext (händelse inom 24h, annars reserv)</string>
+    <string id="settings_next_event_start" scope="settings">Nästa händelses start (ÅÅÅÅ-MM-DD HH:MM)</string>
     <string id="settings_next_calendar_event_time" scope="settings">Tid för nästa kalenderhändelse</string>
     <string id="settings_top_right_small" scope="settings">Litet datafält uppe till höger:</string>
     <string id="settings_graph_shows" scope="settings">Grafen visar (måste aktiveras i Övre delen visar)</string>

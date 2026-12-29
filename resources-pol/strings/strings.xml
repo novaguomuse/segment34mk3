@@ -332,6 +332,11 @@
     <string id="settings_weather_uv_index" scope="settings">Pogoda: indeks UV</string>
     <string id="settings_weather_uv_index_max" scope="settings">Pogoda: maks. indeks UV (najbliższe 8h)</string>
     <string id="settings_next_calendar_event" scope="settings">Godzina następnego wydarzenia w kalendarzu</string>
+    <string id="settings_smart_weather" scope="settings">Inteligentna pogoda (deszcz najpierw)</string>
+    <string id="settings_next_calendar_event_title" scope="settings">Następne wydarzenie z tytułem</string>
+    <string id="settings_next_event_title" scope="settings">Tytuł następnego wydarzenia (ręcznie)</string>
+    <string id="settings_smart_context" scope="settings">Inteligentny kontekst (wydarzenie w 24h, inaczej zastępstwo)</string>
+    <string id="settings_next_event_start" scope="settings">Start następnego wydarzenia (RRRR-MM-DD HH:MM)</string>
     <string id="settings_next_calendar_event_time" scope="settings">Godzina następnego wydarzenia w kalendarzu</string>
     <string id="settings_top_right_small" scope="settings">Małe pole danych u góry po prawej:</string>
     <string id="settings_graph_shows" scope="settings">Wykres pokazuje (włącz w Górna część pokazuje)</string>

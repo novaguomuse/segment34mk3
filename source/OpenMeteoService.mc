@@ -17,15 +17,16 @@ class OpenMeteoService {
         _lat = lat;
         _lon = lon;
         var rainEnabled = RainForecast.isEnabled();
+        var extended = RainForecast.isExtendedForecastEnabled();
         var params = {
             "latitude"        => lat,
             "longitude"       => lon,
             "current"         => "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m",
             "hourly"          => "temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,uv_index_clear_sky",
-            "daily"           => rainEnabled ? "temperature_2m_max,temperature_2m_min,precipitation_probability_max" : "temperature_2m_max,temperature_2m_min",
+            "daily"           => "temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max",
             "timeformat"      => "unixtime",
             "forecast_days"   => rainEnabled ? 4 : 2,
-            "forecast_hours"  => 8,
+            "forecast_hours"  => extended ? 48 : 8,
             "wind_speed_unit" => "ms",
             // Without it the daily values cover a UTC day, not the local one.
             "timezone"        => "auto"
@@ -80,6 +81,7 @@ class OpenMeteoService {
 
         // Hourly block: build forecast array and harvest UV + precip chance for slot 0.
         var hf_data = [] as Array<Dictionary>;
+        var allEntries = [] as Array<Dictionary>;
         var hourly = data.get("hourly") as Dictionary?;
         var rf = RainForecast.isEnabled() ? new RainForecast() : null;
         if (hourly != null) {
@@ -122,7 +124,8 @@ class OpenMeteoService {
                     if (wGusts  != null && wGusts[i]   != null) { tmp["windGust"]           = (wGusts[i]  as Float).toFloat(); }
                     var uvSrc = useClearSky ? uvClear : uvArr;
                     if (uvSrc   != null && uvSrc[i]    != null) { tmp["uvIndex"]            = (uvSrc[i]   as Float).toFloat(); }
-                    hf_data.add(tmp);
+                    allEntries.add(tmp);
+                    if (hf_data.size() < 8) { hf_data.add(tmp); }
                 }
             }
 
@@ -163,6 +166,46 @@ class OpenMeteoService {
                         }
                     }
                 }
+            }
+        }
+        // Tomorrow daytime aggregate for smart context fallback (field 79).
+        if (RainForecast.isSmartContextEnabled() && daily != null) {
+            var dTimes2 = daily.get("time") as Array?;
+            var maxArr2 = daily.get("temperature_2m_max") as Array?;
+            var minArr2 = daily.get("temperature_2m_min") as Array?;
+            var codeArr = daily.get("weather_code") as Array?;
+            var dPop2 = daily.get("precipitation_probability_max") as Array?;
+            if (dTimes2 != null && dTimes2.size() > 1 && maxArr2 != null && maxArr2.size() > 1
+                    && minArr2 != null && minArr2.size() > 1
+                    && dTimes2[1] != null && maxArr2[1] != null && minArr2[1] != null) {
+                var dayStart = dTimes2[1] as Number;
+                var winStart = dayStart + 5 * 3600;
+                var winEnd = dayStart + 22 * 3600;
+                var maxPop = -1;
+                var rainStart = 0;
+                for (var i = 0; i < allEntries.size(); i++) {
+                    var entry = allEntries[i];
+                    var ft = entry.get("forecastTime") as Number?;
+                    var pop = entry.get("precipitationChance") as Number?;
+                    if (ft == null || pop == null) { continue; }
+                    if ((ft as Number) < winStart || (ft as Number) >= winEnd) { continue; }
+                    if ((pop as Number) > maxPop) { maxPop = pop as Number; }
+                    if (rainStart == 0 && (pop as Number) >= 50) { rainStart = ft as Number; }
+                }
+                if (maxPop < 0 && dPop2 != null && dPop2.size() > 1 && dPop2[1] != null) {
+                    maxPop = (dPop2[1] as Numeric).toNumber();
+                }
+                if (maxPop < 0) { maxPop = 0; }
+                var condition = 53;
+                if (codeArr != null && codeArr.size() > 1 && codeArr[1] != null) {
+                    condition = wmoCodeToGarmin((codeArr[1] as Numeric).toNumber());
+                }
+                Application.Storage.setValue("tomorrow_weather", [
+                    dayStart,
+                    Math.round(maxArr2[1] as Float).toNumber(),
+                    Math.round(minArr2[1] as Float).toNumber(),
+                    maxPop, rainStart, condition
+                ]);
             }
         }
         if (rf != null) {

@@ -327,6 +327,11 @@
     <string id="settings_weather_uv_index" scope="settings">Weather: UV index</string>
     <string id="settings_weather_uv_index_max" scope="settings">Weather: Max UV index (next 8h)</string>
     <string id="settings_next_calendar_event" scope="settings">Next calendar event time</string>
+    <string id="settings_smart_weather" scope="settings">Smart weather (rain-first)</string>
+    <string id="settings_next_calendar_event_title" scope="settings">Next calendar event time + title</string>
+    <string id="settings_next_event_title" scope="settings">Next event title (manual, Garmin gives time only)</string>
+    <string id="settings_smart_context" scope="settings">Smart context (event in 24h, else fallback)</string>
+    <string id="settings_next_event_start" scope="settings">Next event start (YYYY-MM-DD HH:MM, manual)</string>
     <string id="settings_next_calendar_event_time" scope="settings">Next calendar event time</string>
     <string id="settings_top_right_small" scope="settings">Top right small data field:</string>
     <string id="settings_graph_shows" scope="settings">Graph shows (must be enabled in Top Part shows)</string>

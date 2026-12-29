@@ -332,6 +332,11 @@
     <string id="settings_weather_uv_index" scope="settings">Wetter: UV-Index</string>
     <string id="settings_weather_uv_index_max" scope="settings">Wetter: Max. UV-Index (nächste 8h)</string>
     <string id="settings_next_calendar_event" scope="settings">Zeit des nächsten Kalendertermins</string>
+    <string id="settings_smart_weather" scope="settings">Smartes Wetter (Regen zuerst)</string>
+    <string id="settings_next_calendar_event_title" scope="settings">Nächster Kalendertermin mit Titel</string>
+    <string id="settings_next_event_title" scope="settings">Titel des nächsten Termins (manuell)</string>
+    <string id="settings_smart_context" scope="settings">Smarter Kontext (Termin in 24h, sonst Ersatz)</string>
+    <string id="settings_next_event_start" scope="settings">Start des nächsten Termins (JJJJ-MM-TT HH:MM)</string>
     <string id="settings_next_calendar_event_time" scope="settings">Zeit des nächsten Kalendertermins</string>
     <string id="settings_top_right_small" scope="settings">Kleines Datenfeld oben rechts:</string>
     <string id="settings_graph_shows" scope="settings">Diagramm zeigt (muss unter Oberer Bereich zeigt aktiviert sein)</string>

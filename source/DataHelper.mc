@@ -442,6 +442,69 @@ class DataHelper {
         return val;
     }
 
+    // Next calendar event time plus a manual title (field type 78).
+    // Garmin's calendar complication value is the event time string only;
+    // it does not expose the event title, so the title comes from the
+    // nextEventTitle setting until a companion feed exists.
+    function getCalendarEventTitleVal(width as Number) as String {
+        var title = Application.Properties.getValue("nextEventTitle") as String?;
+        var maxChars = (width >= 10) ? 15 : width;
+        return formatCalendarEventTitle(getCalendarEventVal(10), (title != null) ? title : "", maxChars);
+    }
+
+    static function formatCalendarEventTitle(timeStr as String, title as String, maxChars as Number) as String {
+        var clean = title.toUpper();
+        while (clean.length() > 0 && clean.substring(0, 1).equals(" ")) {
+            clean = clean.substring(1, clean.length());
+        }
+        while (clean.length() > 0 && clean.substring(clean.length() - 1, clean.length()).equals(" ")) {
+            clean = clean.substring(0, clean.length() - 1);
+        }
+        if (clean.length() == 0) { return timeStr; }
+        var line = timeStr + " " + clean;
+        if (line.length() > maxChars) { line = line.substring(0, maxChars); }
+        while (line.length() > 0 && line.substring(line.length() - 1, line.length()).equals(" ")) {
+            line = line.substring(0, line.length() - 1);
+        }
+        return line;
+    }
+
+    // Smart context line (field type 79): next event title inside 24h,
+    // otherwise tomorrow weather. Garmin gives no event date or title,
+    // so the window uses the manual nextEventStart setting.
+    static function formatSmartContextLine(
+        eventLine as String, eventStart as Number, now as Number,
+        fallback as String) as String {
+        if (eventLine.length() > 0 && eventStart > 0) {
+            var diff = eventStart - now;
+            if (diff <= 24 * 3600 && diff >= -1800) { return eventLine; }
+        }
+        return fallback;
+    }
+
+    // Parse "YYYY-MM-DD HH:MM" local time to epoch seconds, 0 if invalid.
+    static function parseNextEventStart(value as String, tzOffsetSec as Number) as Number {
+        if (value.length() != 16) { return 0; }
+        if (!value.substring(4, 5).equals("-") || !value.substring(7, 8).equals("-")
+                || !value.substring(10, 11).equals(" ") || !value.substring(13, 14).equals(":")) {
+            return 0;
+        }
+        var year = value.substring(0, 4).toNumber();
+        var month = value.substring(5, 7).toNumber();
+        var day = value.substring(8, 10).toNumber();
+        var hour = value.substring(11, 13).toNumber();
+        var minute = value.substring(14, 16).toNumber();
+        if (year == null || month == null || day == null || hour == null || minute == null) { return 0; }
+        if (month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+            return 0;
+        }
+        var moment = Time.Gregorian.moment({
+            :year => year, :month => month, :day => day,
+            :hour => hour, :minute => minute, :second => 0
+        });
+        return moment.value() - tzOffsetSec;
+    }
+
     function getPulseOxVal(numberFormat as String) as String {
         try {
             var complication = Complications.getComplication(new Complications.Id(Complications.COMPLICATION_TYPE_PULSE_OX));

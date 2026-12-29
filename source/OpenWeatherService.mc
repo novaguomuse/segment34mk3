@@ -3,6 +3,7 @@ import Toybox.Background;
 import Toybox.Communications;
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.System;
 import Toybox.Time;
 import Toybox.Weather;
 
@@ -127,6 +128,7 @@ class OpenWeatherService {
             var id = w0.get("id");
             if (id != null) {
                 cc_data["condition"] = owmCodeToGarmin(id as Number);
+                cc_data["owmConditionId"] = id as Number;
             }
         }
 
@@ -180,7 +182,7 @@ class OpenWeatherService {
             if (weather != null && weather.size() > 0) {
                 var w0 = weather[0] as Dictionary;
                 var id = w0.get("id");
-                if (id != null) { tmp["condition"] = owmCodeToGarmin(id as Number); }
+                if (id != null) { tmp["condition"] = owmCodeToGarmin(id as Number); tmp["owmConditionId"] = id as Number; }
             }
 
             var main = entry.get("main") as Dictionary?;
@@ -272,6 +274,72 @@ class OpenWeatherService {
             Application.Storage.setValue("current_conditions", cc);
         }
         Application.Storage.deleteValue("wx_error");
+        if (RainForecast.isSmartContextEnabled()) {
+            fetchTomorrow();
+        } else {
+            scheduleNext(true);
+        }
+    }
+
+    // Tomorrow aggregate from Open-Meteo: OWM cnt=8 only reaches 24h, so
+    // tomorrow daytime needs a second small request. Daily code/pop plus
+    // hourly pop only, no temperature arrays.
+    hidden function fetchTomorrow() as Void {
+        Communications.makeWebRequest(
+            "https://api.open-meteo.com/v1/forecast",
+            { "latitude" => _lat, "longitude" => _lon,
+              "daily" => "weather_code,precipitation_probability_max",
+              "hourly" => "precipitation_probability",
+              "forecast_days" => 2, "timeformat" => "unixtime",
+              "timezone" => "auto" },
+            { :method => Communications.HTTP_REQUEST_METHOD_GET,
+              :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON },
+            method(:onTomorrowResponse)
+        );
+    }
+
+    function onTomorrowResponse(responseCode as Number, data as Dictionary?) as Void {
+        if (responseCode == 200 && data != null) {
+            var daily = data.get("daily") as Dictionary?;
+            var hourly = data.get("hourly") as Dictionary?;
+            if (daily != null) {
+                var dTimes = daily.get("time") as Array?;
+                var codes = daily.get("weather_code") as Array?;
+                var dPops = daily.get("precipitation_probability_max") as Array?;
+                if (dTimes != null && dTimes.size() > 1 && dTimes[1] != null) {
+                    var dayStart = dTimes[1] as Number;
+                    var maxPop = 0;
+                    if (dPops != null && dPops.size() > 1 && dPops[1] != null) {
+                        maxPop = (dPops[1] as Numeric).toNumber();
+                    }
+                    var rainStart = 0;
+                    if (hourly != null) {
+                        var hTimes = hourly.get("time") as Array?;
+                        var hPops = hourly.get("precipitation_probability") as Array?;
+                        if (hTimes != null && hPops != null) {
+                            var n = (hTimes.size() < hPops.size()) ? hTimes.size() : hPops.size();
+                            for (var i = 0; i < n; i++) {
+                                if (hTimes[i] == null || hPops[i] == null) { continue; }
+                                var ft = hTimes[i] as Number;
+                                var pop = (hPops[i] as Numeric).toNumber();
+                                if (ft >= dayStart + 5 * 3600 && ft < dayStart + 22 * 3600
+                                        && pop >= 50 && rainStart == 0) {
+                                    rainStart = ft;
+                                }
+                            }
+                        }
+                    }
+                    var condition = 53;
+                    if (codes != null && codes.size() > 1 && codes[1] != null) {
+                        condition = OpenMeteoService.wmoCodeToGarmin((codes[1] as Numeric).toNumber());
+                    }
+                    // [dayStart, high, low, maxPop, rainStart, conditionIdx]
+                    // high/low unused by simplified line, kept 0.
+                    Application.Storage.setValue("tomorrow_weather",
+                        [dayStart, 0, 0, maxPop, rainStart, condition]);
+                }
+            }
+        }
         scheduleNext(true);
     }
 

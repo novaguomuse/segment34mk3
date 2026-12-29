@@ -37,6 +37,8 @@
     <property id="weatherLine2Shows" type="number">61</property>
     <property id="weatherFormat1" type="string">t w p</property>
     <property id="weatherFormat2" type="string">c</property>
+    <property id="nextEventTitle" type="string"></property>
+    <property id="nextEventStart" type="string"></property>
     <property id="fieldLayout" type="number">0</property>
     <property id="leftValueShows" type="number">5</property>
     <property id="middleValueShows" type="number">9</property>

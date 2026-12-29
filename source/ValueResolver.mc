@@ -233,8 +233,28 @@ class ValueResolver {
             if (complicationType == 72 || complicationType == 73) { return _weatherHelper.getGoldenHourFormatted(complicationType, width); }
             if (complicationType == 74) { return getMoonIllumination(); }
             if (complicationType == 76) { return _dataHelper.getSleepScoreFormatted(); }
+            if (complicationType == 77) { return _weatherHelper.getSmartWeatherLine(); }
+            if (complicationType == 78) { return _dataHelper.getCalendarEventTitleVal(width); }
+            if (complicationType == 79) { return getSmartContextLine(); }
         }
         return "";
+    }
+
+    hidden function getSmartContextLine() as String {
+        var title = Application.Properties.getValue("nextEventTitle") as String?;
+        var startStr = Application.Properties.getValue("nextEventStart") as String?;
+        var eventStart = (startStr != null)
+            ? DataHelper.parseNextEventStart(startStr as String, System.getClockTime().timeZoneOffset)
+            : 0;
+        var eventLine = "";
+        if (title != null && (title as String).length() > 0 && eventStart > 0) {
+            // Manual start time, so title and time always describe the same event.
+            eventLine = DataHelper.formatCalendarEventTitle(
+                (startStr as String).substring(11, 16), title as String, 15);
+        }
+        return DataHelper.formatSmartContextLine(
+            eventLine, eventStart, _nowMoment.value(),
+            _weatherHelper.getTomorrowWeatherLine());
     }
 
     hidden function getBarometricPressureFormatted(complicationType as Number, width as Number) as String {
@@ -346,7 +366,8 @@ class ValueResolver {
             case 41: return formatLabel(Rez.Strings.LABEL_TEMP_1, Rez.Strings.LABEL_TEMP_1, labelSize);
             case 42: return formatLabel(Rez.Strings.LABEL_PRECIP_1, Rez.Strings.LABEL_PRECIP_1, labelSize);
             case 43: return formatLabel(Rez.Strings.LABEL_NEXTSUN_1, Rez.Strings.LABEL_NEXTSUN_2, labelSize);
-            case 45: return formatLabel(Rez.Strings.LABEL_NEXTCAL_1, Rez.Strings.LABEL_NEXTCAL_2, labelSize);
+            case 45:
+            case 78: return formatLabel(Rez.Strings.LABEL_NEXTCAL_1, Rez.Strings.LABEL_NEXTCAL_2, labelSize);
             case 47: return formatLabel(Rez.Strings.LABEL_OX_1, Rez.Strings.LABEL_OX_2, labelSize);
             case 50: return formatLabel(Rez.Strings.LABEL_ACC_1, Rez.Strings.LABEL_ACC_2, labelSize);
             case 51: return formatLabel(Rez.Strings.LABEL_UV_1, Rez.Strings.LABEL_UV_2, labelSize);

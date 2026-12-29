@@ -101,6 +101,34 @@ class WeatherStorage {
                 }
             }
 
+            // Tomorrow aggregate for smart context fallback (field 79).
+            // Garmin daily pop is whole-day; no rain-start hour available.
+            if (RainForecast.isSmartContextEnabled() && (Weather has :getDailyForecast)) {
+                var tdf = Weather.getDailyForecast();
+                if (tdf != null) {
+                    var tWindow = RainForecast.tomorrowWindow(
+                        now, System.getClockTime().timeZoneOffset);
+                    var tDayStart = tWindow[0] as Number;
+                    for (var i = 0; i < tdf.size(); i++) {
+                        var td = tdf[i];
+                        if (td == null || !(td has :forecastTime) || td.forecastTime == null) { continue; }
+                        var tft = td.forecastTime.value();
+                        if (tft < tDayStart || tft >= tDayStart + 86400) { continue; }
+                        if (td.highTemperature != null && td.lowTemperature != null) {
+                            Application.Storage.setValue("tomorrow_weather", [
+                                tDayStart,
+                                Math.round(td.highTemperature as Float).toNumber(),
+                                Math.round(td.lowTemperature as Float).toNumber(),
+                                (td.precipitationChance != null) ? td.precipitationChance as Number : 0,
+                                0,
+                                (td.condition != null) ? td.condition as Number : 53
+                            ]);
+                        }
+                        break;
+                    }
+                }
+            }
+
             if (rf != null) {
                 if (!rfDecided && (Weather has :getDailyForecast)) {
                     var df = Weather.getDailyForecast();
@@ -153,6 +181,7 @@ class WeatherStorage {
         }
         if(data_age_s >= 0 and now < ccValidUntil) {
             ret.condition = cc_data.get("condition") as Number;
+            ret.owmConditionId = cc_data.get("owmConditionId") as Number;
             ret.highTemperature = cc_data.get("highTemperature") as Number;
             ret.lowTemperature = cc_data.get("lowTemperature") as Number;
             ret.precipitationChance = cc_data.get("precipitationChance") as Number;
@@ -199,6 +228,7 @@ class WeatherStorage {
             }
             if(bestEntry != null) {
                 ret.condition = bestEntry.get("condition") as Number;
+                ret.owmConditionId = bestEntry.get("owmConditionId") as Number;
                 ret.temperature = bestEntry.get("temperature") as Number;
                 ret.precipitationChance = bestEntry.get("precipitationChance") as Number;
                 ret.windBearing = bestEntry.get("windBearing") as Number;

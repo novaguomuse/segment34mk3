@@ -32,6 +32,8 @@ class WeatherDisplayHelper {
     hidden var _maxUvNext8h as String? = null;
     hidden var _cachedWeatherStr1 as String? = null;
     hidden var _cachedWeatherStr2 as String? = null;
+    hidden var _cachedSmartWeatherStr as String? = null;
+    hidden var _cachedTomorrowWeatherStr as String? = null;
 
     function initialize() {}
 
@@ -63,6 +65,8 @@ class WeatherDisplayHelper {
         _maxUvNext8h = null;
         _cachedWeatherStr1 = null;
         _cachedWeatherStr2 = null;
+        _cachedSmartWeatherStr = null;
+        _cachedTomorrowWeatherStr = null;
         _rain = Application.Storage.getValue("rain_forecast") as Array?;
     }
 
@@ -112,6 +116,10 @@ class WeatherDisplayHelper {
     function getWeatherConditionShort() as String {
         if (_wxError != null) { return _wxError as String; }
         if (_w == null || (_w as StoredWeather).condition == null) { return ""; }
+        return conditionShort((_w as StoredWeather).condition.toNumber());
+    }
+
+    static function conditionShort(idx as Number) as String {
         var short = [
             "CLEAR", "CLOUDY", "CLOUDY", "RAIN", "SNOW", "WINDY", "THUNDER",
             "WINTRY", "FOG", "HAZY", "HAIL", "SHOWERS", "THUNDER", "UNKNOWN",
@@ -123,7 +131,6 @@ class WeatherDisplayHelper {
             "(RAIN SNOW)", "(RAIN)", "(SNOW)", "(RAIN SNOW)", "FLURRIES",
             "FRZ RAIN", "SLEET", "ICE SNOW", "CLOUDY", "UNKNOWN"
         ];
-        var idx = (_w as StoredWeather).condition.toNumber();
         if (idx < 0 || idx >= short.size()) { idx = 53; }
         return short[idx];
     }
@@ -283,6 +290,122 @@ class WeatherDisplayHelper {
             return (r[2] as Number).toString() + "% IN " + dur;
         }
         return "DRY IN " + dur;
+    }
+
+    // Smart weather line (field type 77), Line 2 budget 17 chars:
+    // full condition, plus next rain/dry transition within 24h.
+    // No transition: condition only, second variable blank.
+    // Dynamic mapping: short condition name when transition present.
+    function getSmartWeatherLine() as String {
+        if (_cachedSmartWeatherStr != null) { return _cachedSmartWeatherStr as String; }
+        if (_wxError != null) {
+            _cachedSmartWeatherStr = (_wxError as String);
+            return _cachedSmartWeatherStr as String;
+        }
+        var owmId = (_w != null) ? (_w as StoredWeather).owmConditionId : null;
+        var condIdx = (_w != null && (_w as StoredWeather).condition != null)
+            ? (_w as StoredWeather).condition.toNumber() : 53;
+        _cachedSmartWeatherStr = formatSmartWeatherLine(owmId, condIdx, _rain, Time.now().value());
+        return _cachedSmartWeatherStr as String;
+    }
+
+    static function formatSmartWeatherLine(
+        owmId as Number?, condIdx as Number, rain as Array?, now as Number) as String {
+        var suffix = "";
+        if (rain != null && rain.size() >= 2) {
+            var kind = rain[0] as Number;
+            var diff = (rain[1] as Number) - now;
+            if ((kind == 0 || kind == 1) && diff > 0 && diff <= 24 * 3600) {
+                var dur = "";
+                if (diff < 3600) {
+                    var mins = (diff + 30) / 60;
+                    dur = (mins >= 60) ? "1H" : mins.toString() + "M";
+                } else {
+                    dur = ((diff + 1800) / 3600).toString() + "H";
+                }
+                suffix = ((kind == 1) ? " DRY " : " RAIN ") + dur;
+            }
+        }
+        var name = conditionName(owmId, condIdx, suffix.length() > 0);
+        var line = name + suffix;
+        if (line.length() > 17) { line = line.substring(0, 17); }
+        return line;
+    }
+
+    // Dynamic condition names. Long form alone, short form with suffix.
+    // OWM id preferred (moderate/overcast detail), Garmin index fallback.
+    static function conditionName(owmId as Number?, condIdx as Number, shortForm as Boolean) as String {
+        if (owmId != null) {
+            var id = owmId as Number;
+            if (id >= 200 && id < 300) { return shortForm ? "THUNDER" : "THUNDERSTORMS"; }
+            if (id >= 300 && id < 400) { return shortForm ? "DRIZZLE" : "LIGHT DRIZZLE"; }
+            if (id == 500) { return shortForm ? "LT RAIN" : "LIGHT RAIN"; }
+            if (id == 501) { return shortForm ? "MOD RAIN" : "MODERATE RAIN"; }
+            if (id >= 502 && id <= 504) { return shortForm ? "HVY RAIN" : "HEAVY RAIN"; }
+            if (id == 511) { return shortForm ? "FRZ RAIN" : "FREEZING RAIN"; }
+            if (id >= 520 && id < 600) { return "SHOWERS"; }
+            if (id == 600 || id == 620) { return shortForm ? "LT SNOW" : "LIGHT SNOW"; }
+            if (id == 602 || id == 622) { return shortForm ? "HVY SNOW" : "HEAVY SNOW"; }
+            if (id >= 600 && id < 700) { return "SNOW"; }
+            if (id == 701) { return "MIST"; }
+            if (id == 711) { return "SMOKE"; }
+            if (id == 721) { return "HAZE"; }
+            if (id == 741) { return "FOG"; }
+            if (id >= 700 && id < 800) { return "FOG"; }
+            if (id == 800) { return "CLEAR"; }
+            if (id == 801) { return shortForm ? "FEW CLDS" : "FEW CLOUDS"; }
+            if (id == 802) { return shortForm ? "SCAT CLDS" : "SCATTERED CLOUDS"; }
+            if (id == 803) { return shortForm ? "BRKN CLDS" : "BROKEN CLOUDS"; }
+            if (id == 804) { return shortForm ? "OVERCAST" : "OVERCAST CLOUDS"; }
+        }
+        var longNames = [
+            "CLEAR", "PARTLY CLOUDY", "MOSTLY CLOUDY", "RAIN", "SNOW", "WINDY",
+            "THUNDERSTORMS", "WINTRY MIX", "FOG", "HAZY", "HAIL", "SHOWERS",
+            "THUNDERSTORMS", "UNKNOWN", "LIGHT RAIN", "HEAVY RAIN", "LIGHT SNOW",
+            "HEAVY SNOW", "RAIN SNOW", "RAIN SNOW", "OVERCAST CLOUDS", "RAIN SNOW",
+            "PARTLY CLEAR", "MOSTLY CLEAR"
+        ];
+        var shortNames = [
+            "CLEAR", "PTLY CLDY", "MSTLY CLDY", "RAIN", "SNOW", "WINDY",
+            "THUNDER", "WINTRY", "FOG", "HAZY", "HAIL", "SHOWERS",
+            "THUNDER", "UNKNOWN", "LT RAIN", "HVY RAIN", "LT SNOW",
+            "HVY SNOW", "RAIN SNOW", "RAIN SNOW", "OVERCAST", "RAIN SNOW",
+            "PTLY CLEAR", "MSTLY CLEAR"
+        ];
+        if (condIdx < 0 || condIdx >= longNames.size()) {
+            return shortForm ? "UNKNOWN" : "UNKNOWN";
+        }
+        return shortForm ? shortNames[condIdx] : longNames[condIdx];
+    }
+
+    // Tomorrow fallback (smart context field 79), Line 1 budget 15 chars:
+    // TMRW RAIN 7AM, else TMRW + condition. No temp, percent, wind.
+    function getTomorrowWeatherLine() as String {
+        if (_cachedTomorrowWeatherStr != null) { return _cachedTomorrowWeatherStr as String; }
+        var stored = Application.Storage.getValue("tomorrow_weather") as Array?;
+        var tzOffset = System.getClockTime().timeZoneOffset;
+        var window = RainForecast.tomorrowWindow(Time.now().value(), tzOffset);
+        _cachedTomorrowWeatherStr = formatTomorrowWeatherLine(
+            stored, window[0] as Number, tzOffset);
+        return _cachedTomorrowWeatherStr as String;
+    }
+
+    static function formatTomorrowWeatherLine(
+        stored as Array?, expectedDayStart as Number, tzOffsetSec as Number) as String {
+        if (stored == null || stored.size() < 6) { return ""; }
+        if ((stored[0] as Number) != expectedDayStart) { return ""; }
+        var rainStart = stored[4] as Number;
+        if (rainStart > 0) {
+            var localHour = ((rainStart + tzOffsetSec) % 86400) / 3600;
+            var suffix = (localHour < 12) ? "AM" : "PM";
+            var hour12 = localHour % 12;
+            if (hour12 == 0) { hour12 = 12; }
+            return "TMRW RAIN " + hour12.toString() + suffix;
+        }
+        var name = conditionName(null, stored[5] as Number, true);
+        var line = "TMRW " + name;
+        if (line.length() > 15) { line = line.substring(0, 15); }
+        return line;
     }
 
     function getWeatherByFormat(format as String) as String {

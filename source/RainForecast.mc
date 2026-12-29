@@ -38,7 +38,41 @@ class RainForecast {
         return [(_startWet as Boolean) ? 3 : 2, _lastT + 10800, 0];
     }
 
+    // Smart context line (field type 79) needs tomorrow daytime weather.
+    static function isSmartContextEnabled() as Boolean {
+        var line1 = Application.Properties.getValue("weatherLine1Shows") as Number;
+        if (line1 == 79) { return true; }
+        var line2 = Application.Properties.getValue("weatherLine2Shows") as Number;
+        if (line2 == 79) { return true; }
+        var dateLine = Application.Properties.getValue("dateFieldShows") as Number;
+        if (dateLine == 79) { return true; }
+        var aodLine = Application.Properties.getValue("aodFieldShows") as Number;
+        return (aodLine == 79);
+    }
+
+    static function isExtendedForecastEnabled() as Boolean {
+        return isEnabled() || isSmartContextEnabled();
+    }
+
+    // [tomorrowLocalMidnight, windowStart, windowEnd] epoch seconds.
+    // Daytime window is 05:00 to 22:00 local tomorrow.
+    static function tomorrowWindow(now as Number, tzOffsetSec as Number) as Array {
+        var localNow = now + tzOffsetSec;
+        var localMidnight = (localNow / 86400) * 86400;
+        var dayStart = localMidnight - tzOffsetSec + 86400;
+        return [dayStart, dayStart + 5 * 3600, dayStart + 22 * 3600];
+    }
+
     static function isEnabled() as Boolean {
+        // Smart weather line (field type 77) needs the rain transition too.
+        var line1 = Application.Properties.getValue("weatherLine1Shows") as Number;
+        if (line1 == 77) { return true; }
+        var line2 = Application.Properties.getValue("weatherLine2Shows") as Number;
+        if (line2 == 77) { return true; }
+        var dateLine = Application.Properties.getValue("dateFieldShows") as Number;
+        if (dateLine == 77) { return true; }
+        var aodLine = Application.Properties.getValue("aodFieldShows") as Number;
+        if (aodLine == 77) { return true; }
         var f1 = Application.Properties.getValue("weatherFormat1") as String?;
         if (f1 != null && f1.find("x") != null) { return true; }
         var f2 = Application.Properties.getValue("weatherFormat2") as String?;

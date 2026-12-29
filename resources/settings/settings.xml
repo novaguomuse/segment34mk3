@@ -369,6 +369,7 @@
             <listEntry value="-1">@Strings.settings_date</listEntry>
             <listEntry value="60">@Strings.settings_weather_data_1</listEntry>
             <listEntry value="61">@Strings.settings_weather_data_2</listEntry>
+            <listEntry value="77">@Strings.settings_smart_weather</listEntry>
             <listEntry value="16">@Strings.settings_steps_day</listEntry>
             <listEntry value="18">@Strings.settings_wheelchair_pushes_day</listEntry>
             <listEntry value="10">@Strings.settings_calories_kcal_day_2</listEntry>
@@ -381,6 +382,8 @@
             <listEntry value="49">@Strings.settings_current_location_military</listEntry>
             <listEntry value="50">@Strings.settings_current_location_accuracy</listEntry>
             <listEntry value="45">@Strings.settings_next_calendar_event</listEntry>
+            <listEntry value="78">@Strings.settings_next_calendar_event_title</listEntry>
+            <listEntry value="79">@Strings.settings_smart_context</listEntry>
             <listEntry value="53">@Strings.settings_cgm_glucose_trend</listEntry>
         </settingConfig>
     </setting>
@@ -391,6 +394,7 @@
             <listEntry value="-1">@Strings.settings_date</listEntry>
             <listEntry value="60">@Strings.settings_weather_data_1</listEntry>
             <listEntry value="61">@Strings.settings_weather_data_2</listEntry>
+            <listEntry value="77">@Strings.settings_smart_weather</listEntry>
             <listEntry value="16">@Strings.settings_steps_day</listEntry>
             <listEntry value="18">@Strings.settings_wheelchair_pushes_day</listEntry>
             <listEntry value="10">@Strings.settings_calories_kcal_day_2</listEntry>
@@ -403,6 +407,8 @@
             <listEntry value="49">@Strings.settings_current_location_military</listEntry>
             <listEntry value="50">@Strings.settings_current_location_accuracy</listEntry>
             <listEntry value="45">@Strings.settings_next_calendar_event</listEntry>
+            <listEntry value="78">@Strings.settings_next_calendar_event_title</listEntry>
+            <listEntry value="79">@Strings.settings_smart_context</listEntry>
             <listEntry value="53">@Strings.settings_cgm_glucose_trend</listEntry>
         </settingConfig>
     </setting>
@@ -415,12 +421,21 @@
         <settingConfig type="alphaNumeric" />
     </setting>
 
+    <setting propertyKey="@Properties.nextEventTitle" title="@Strings.settings_next_event_title">
+        <settingConfig type="alphaNumeric" />
+    </setting>
+
+    <setting propertyKey="@Properties.nextEventStart" title="@Strings.settings_next_event_start">
+        <settingConfig type="alphaNumeric" />
+    </setting>
+
     <setting propertyKey="@Properties.dateFieldShows" title="@Strings.settings_line_below_clock">
         <settingConfig type="list">
             <listEntry value="-2">@Strings.settings_hidden</listEntry>
             <listEntry value="-1">@Strings.settings_date</listEntry>
             <listEntry value="60">@Strings.settings_weather_data_1</listEntry>
             <listEntry value="61">@Strings.settings_weather_data_2</listEntry>
+            <listEntry value="77">@Strings.settings_smart_weather</listEntry>
             <listEntry value="16">@Strings.settings_steps_day</listEntry>
             <listEntry value="18">@Strings.settings_wheelchair_pushes_day</listEntry>
             <listEntry value="10">@Strings.settings_calories_kcal_day_2</listEntry>
@@ -433,6 +448,8 @@
             <listEntry value="49">@Strings.settings_current_location_military</listEntry>
             <listEntry value="50">@Strings.settings_current_location_accuracy</listEntry>
             <listEntry value="45">@Strings.settings_next_calendar_event</listEntry>
+            <listEntry value="78">@Strings.settings_next_calendar_event_title</listEntry>
+            <listEntry value="79">@Strings.settings_smart_context</listEntry>
             <listEntry value="53">@Strings.settings_cgm_glucose_trend</listEntry>
         </settingConfig>
     </setting>
@@ -971,6 +988,7 @@
             <listEntry value="-1">@Strings.settings_date</listEntry>
             <listEntry value="60">@Strings.settings_weather_data_1</listEntry>
             <listEntry value="61">@Strings.settings_weather_data_2</listEntry>
+            <listEntry value="77">@Strings.settings_smart_weather</listEntry>
             <listEntry value="16">@Strings.settings_steps_day</listEntry>
             <listEntry value="10">@Strings.settings_calories_kcal_day</listEntry>
             <listEntry value="25">@Strings.settings_active_calories_kcal_day</listEntry>
@@ -982,6 +1000,8 @@
             <listEntry value="48">@Strings.settings_current_location_lat_long</listEntry>
             <listEntry value="49">@Strings.settings_current_location_military</listEntry>
             <listEntry value="45">@Strings.settings_next_calendar_event_time</listEntry>
+            <listEntry value="78">@Strings.settings_next_calendar_event_title</listEntry>
+            <listEntry value="79">@Strings.settings_smart_context</listEntry>
         </settingConfig>
     </setting>
 
