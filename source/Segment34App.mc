@@ -41,6 +41,8 @@ class Segment34App extends Application.AppBase {
         // so deleting only some forecast values leaves e.g. a stale
         // precipitation chance ("p") next to a blank next-rain field ("x").
         Application.Storage.deleteValue("wx_last_update");
+        // Settings save forces forecast on next fetch, not hourly wait.
+        Application.Storage.deleteValue("owm_forecast_last_update");
         Application.Storage.deleteValue("wx_error");
         scheduleEarliestFetch();
         if (mView != null) {

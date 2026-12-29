@@ -66,7 +66,8 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
         var now = Time.now().value();
         var lastUpdate = Application.Storage.getValue("wx_last_update") as Number?;
         var interval = FetchPolicy.currentInterval();
-        if (lastUpdate != null && now - lastUpdate < interval && !locationChangedSignificantly(lat, lon)) {
+        var moved = locationChangedSignificantly(lat, lon);
+        if (lastUpdate != null && now - lastUpdate < interval && !moved) {
             // Reschedule for when the interval actually expires instead of
             // waiting another full Duration period.
             Background.registerForTemporalEvent(new Time.Moment((lastUpdate as Number) + interval));
@@ -75,7 +76,7 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
 
         if (weatherProvider == 1) {
             var service = new OpenWeatherService();
-            service.fetchWeather(lat, lon, apiKey);
+            service.fetchWeather(lat, lon, apiKey, moved);
         } else if (weatherProvider == 2) {
             var service = new OpenMeteoService();
             service.fetchWeather(lat, lon);

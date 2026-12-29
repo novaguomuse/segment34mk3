@@ -15,16 +15,25 @@ class OpenWeatherService {
     hidden var _apiKey as String = "";
     hidden var _forecastCnt as Number = 8;
     hidden var _fallbackTried as Boolean = false;
+    hidden var _forecastDue as Boolean = true;
 
     function initialize() {}
 
     // Chain the forecast request from the current-conditions callback.
     // Firing both in parallel leaves forecast failure silent and can lose
     // the forecast callback when the background process ends first.
-    function fetchWeather(lat as Float, lon as Float, apiKey as String) as Void {
+    function fetchWeather(lat as Float, lon as Float, apiKey as String,
+            forceForecast as Boolean) as Void {
         _lat = lat;
         _lon = lon;
         _apiKey = apiKey;
+        var lastForecast = Application.Storage.getValue(
+            "owm_forecast_last_update") as Number?;
+        var interval = FetchPolicy.forecastInterval(
+            FetchPolicy.configuredInterval(), FetchPolicy.currentInterval());
+        _forecastDue = forceForecast || FetchPolicy.forecastDue(
+            Time.now().value(),
+            lastForecast == null ? 0 : (lastForecast as Number), interval);
         Communications.makeWebRequest(
             "https://api.openweathermap.org/data/2.5/weather",
             { "lat" => lat, "lon" => lon, "appid" => apiKey, "units" => "metric" },
@@ -103,7 +112,7 @@ class OpenWeatherService {
         if (responseCode != 200 || data == null) {
             // Keep cached data, surface the failure, still try forecast.
             Application.Storage.setValue("wx_error", "OWM: CURRENT FAILED");
-            fetchForecast();
+            if (_forecastDue) { fetchForecast(); } else { scheduleNext(false); }
             return;
         }
         Application.Storage.deleteValue("wx_error");
@@ -186,7 +195,8 @@ class OpenWeatherService {
         cc_data["timestamp"] = now;
         Application.Storage.setValue("current_conditions", cc_data);
         Application.Storage.setValue("wx_last_update", now);
-        fetchForecast();
+        // Forecast slots hourly only; most cycles are current-only.
+        if (_forecastDue) { fetchForecast(); } else { scheduleNext(true); }
     }
 
     // Receives 3-hour forecast JSON from OWM and stores it in Application.Storage.
@@ -337,6 +347,8 @@ class OpenWeatherService {
                 Application.Storage.setValue("tomorrow_weather", tomorrow);
             }
         }
+        Application.Storage.setValue("owm_forecast_last_update",
+            Time.now().value());
         scheduleNext(true);
     }
 

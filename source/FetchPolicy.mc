@@ -146,8 +146,31 @@ class FetchPolicy {
         return false;
     }
 
+    // Forecast 3h slots only hourly: max(configured, 3600), unless
+    // effective interval (clear / low battery) is longer.
+    static function forecastInterval(configured as Number,
+            effective as Number) as Number {
+        var interval = 3600;
+        if (configured > interval) { interval = configured; }
+        if (effective > interval) { interval = effective; }
+        return interval;
+    }
+
+    // Due on first run (last<=0, incl. settings save clearing it),
+    // at/after interval, or if clock moved backwards past last.
+    static function forecastDue(now as Number, lastForecast as Number,
+            interval as Number) as Boolean {
+        if (lastForecast <= 0) { return true; }
+        if (now < lastForecast) { return true; }
+        return now - lastForecast >= interval;
+    }
+
+    static function configuredInterval() as Number {
+        return Application.Properties.getValue("owmRefreshInterval") as Number;
+    }
+
     static function currentInterval() as Number {
-        var configured = Application.Properties.getValue("owmRefreshInterval") as Number;
+        var configured = configuredInterval();
         var stats = System.getSystemStats();
         var condition = -1;
         var cc = Application.Storage.getValue("current_conditions") as Dictionary?;

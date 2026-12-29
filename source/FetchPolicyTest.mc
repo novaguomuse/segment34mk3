@@ -94,3 +94,27 @@ function testFailureRetryOnceThenNormalInterval(logger as Test.Logger) as Boolea
         && second[0] == 900 && second[1] == false
         && hourly[0] == 3600 && hourly[1] == false;
 }
+
+(:test)
+function testForecastHourlyInterval(logger as Test.Logger) as Boolean {
+    // Configured 15m non-clear: forecast hourly, current 15m.
+    // Configured >1h: forecast follows configured, never shorter.
+    // Clear/low-battery effective hourly: forecast hourly.
+    // Effective longer than configured wins.
+    return FetchPolicy.forecastInterval(900, 900) == 3600
+        && FetchPolicy.forecastInterval(7200, 7200) == 7200
+        && FetchPolicy.forecastInterval(900, 3600) == 3600
+        && FetchPolicy.forecastInterval(900, 7200) == 7200
+        && FetchPolicy.forecastInterval(1800, 1800) == 3600;
+}
+
+(:test)
+function testForecastDueBoundaries(logger as Test.Logger) as Boolean {
+    var last = 1000000;
+    return FetchPolicy.forecastDue(last, 0, 3600)
+        && !FetchPolicy.forecastDue(last + 3599, last, 3600)
+        && FetchPolicy.forecastDue(last + 3600, last, 3600)
+        && FetchPolicy.forecastDue(last + 3601, last, 3600)
+        && !FetchPolicy.forecastDue(last + 900, last, 3600)
+        && FetchPolicy.forecastDue(last - 1, last, 3600);
+}
