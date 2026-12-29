@@ -32,7 +32,7 @@ MFA_URL = (
 )
 EXCHANGE_URL = "https://services.garmin.com/api/oauth/token"
 SERVICE_URL = "https://sso.garmin.com/sso/embed"
-TICKET_RE = re.compile(r"ticket=([A-Za-z0-9-]+)")
+TICKET_RE = re.compile(r"ticket=([A-Za-z0-9._-]+)")
 STATUS_RE = re.compile(r'var\s+status\s*=\s*"(.+?)"')
 TITLE_RE = re.compile(r"<title>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 
@@ -197,6 +197,10 @@ def main():
     data.setdefault("fromPage", "setupEnterMfaCode")
     action = mfa_form["action"]
     url = urllib.parse.urljoin("https://sso.garmin.com", action) if action else MFA_URL
+    if "clientId=" not in url:
+        sep = "&" if "?" in url else "?"
+        url += (sep + "service=https%3A%2F%2Fsso.garmin.com%2Fsso%2Fembed"
+                "&clientId=ConnectIqSdkManager")
 
     status, html = session.request(url, data)
     ticket = TICKET_RE.search(html)
