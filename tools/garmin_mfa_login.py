@@ -101,6 +101,7 @@ def wait_for_code():
     url = f"https://api.github.com/gists/{gist_id}"
     print("Garmin security code sent. Waiting for code channel...",
           flush=True)
+    started = datetime.now(timezone.utc)
     deadline = time.time() + 20 * 60
     while time.time() < deadline:
         req = urllib.request.Request(url, headers={
@@ -109,10 +110,14 @@ def wait_for_code():
         })
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
-                files = json.loads(resp.read()).get("files", {})
+                gist = json.loads(resp.read())
+            files = gist.get("files", {})
             value = files.get("garmin-mfa-code.txt", {}).get(
                 "content", "").strip()
-            if value and value != "waiting":
+            updated = datetime.strptime(
+                gist.get("updated_at", ""), "%Y-%m-%dT%H:%M:%SZ"
+            ).replace(tzinfo=timezone.utc)
+            if re.fullmatch(r"\d{6}", value) and updated > started:
                 print("Security code received, submitting.", flush=True)
                 return value
         except Exception as err:  # keep polling, code window is 30 minutes
