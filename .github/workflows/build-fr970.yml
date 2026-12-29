@@ -63,6 +63,7 @@ jobs:
           CIQ_SIGNING_KEY_B64: ${{ secrets.CIQ_SIGNING_KEY_B64 }}
         run: |
           set -euo pipefail
+          "$CIQ_CLI" agreement accept
           SDK="$("$CIQ_CLI" sdk current-path)"
           test -f "$SDK/bin/monkeybrains.jar"
           test -n "$CIQ_SIGNING_KEY_B64"
