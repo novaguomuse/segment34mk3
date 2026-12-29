@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
@@ -34,12 +35,13 @@ jobs:
         env:
           GARMIN_USERNAME: ${{ secrets.GARMIN_USERNAME }}
           GARMIN_PASSWORD: ${{ secrets.GARMIN_PASSWORD }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test -n "$GARMIN_USERNAME"
           test -n "$GARMIN_PASSWORD"
           "$CIQ_CLI" agreement accept
-          "$CIQ_CLI" login
+          python3 tools/garmin_mfa_login.py
           "$CIQ_CLI" sdk set 9.3.1
           "$CIQ_CLI" device download -d fr970 --include-fonts
           test -f "$HOME/.Garmin/ConnectIQ/Devices/fr970/compiler.json"
