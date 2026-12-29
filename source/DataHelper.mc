@@ -453,15 +453,15 @@ class DataHelper {
             return formatCalendarEventTitle(getCalendarEventVal(10), title as String, maxChars);
         }
         // Diagnostic: dump every metadata field Garmin publishes for the
-        // calendar complication, value|longLabel|shortLabel, to test on
+        // calendar complication, longLabel|shortLabel|unit, to test on
         // device whether title hides in a label field.
         try {
             var c = Complications.getComplication(new Complications.Id(Complications.COMPLICATION_TYPE_CALENDAR_EVENTS));
             if (c != null) {
-                var v = (c.value != null) ? c.value.toString() : "-";
                 var l = (c.longLabel != null) ? (c.longLabel as String) : "-";
                 var sh = (c.shortLabel != null) ? (c.shortLabel as String) : "-";
-                var dump = v + "|" + l + "|" + sh;
+                var u = (c.unit != null) ? c.unit.toString() : "-";
+                var dump = l + "|" + sh + "|" + u;
                 return (dump.length() > 17) ? dump.substring(0, 17) : dump;
             }
         } catch(e) {}
