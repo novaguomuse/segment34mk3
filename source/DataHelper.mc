@@ -449,7 +449,23 @@ class DataHelper {
     function getCalendarEventTitleVal(width as Number) as String {
         var title = Application.Properties.getValue("nextEventTitle") as String?;
         var maxChars = (width >= 10) ? 15 : width;
-        return formatCalendarEventTitle(getCalendarEventVal(10), (title != null) ? title : "", maxChars);
+        if (title != null && (title as String).length() > 0) {
+            return formatCalendarEventTitle(getCalendarEventVal(10), title as String, maxChars);
+        }
+        // Diagnostic: dump every metadata field Garmin publishes for the
+        // calendar complication, value|longLabel|shortLabel, to test on
+        // device whether title hides in a label field.
+        try {
+            var c = Complications.getComplication(new Complications.Id(Complications.COMPLICATION_TYPE_CALENDAR_EVENTS));
+            if (c != null) {
+                var v = (c.value != null) ? c.value.toString() : "-";
+                var l = (c.longLabel != null) ? (c.longLabel as String) : "-";
+                var sh = (c.shortLabel != null) ? (c.shortLabel as String) : "-";
+                var dump = v + "|" + l + "|" + sh;
+                return (dump.length() > 17) ? dump.substring(0, 17) : dump;
+            }
+        } catch(e) {}
+        return getCalendarEventVal(10);
     }
 
     static function formatCalendarEventTitle(timeStr as String, title as String, maxChars as Number) as String {
