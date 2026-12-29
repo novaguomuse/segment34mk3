@@ -42,10 +42,41 @@ class Segment34App extends Application.AppBase {
         // precipitation chance ("p") next to a blank next-rain field ("x").
         Application.Storage.deleteValue("wx_last_update");
         Application.Storage.deleteValue("wx_error");
-        updateTemporalEvent();
+        scheduleEarliestFetch();
         if (mView != null) {
             mView.onSettingsChanged();
             WatchUi.requestUpdate();
+        }
+    }
+
+    // Fetch as soon as Garmin allows. A Moment in the past triggers
+    // immediately, but temporal events cannot occur less than 5 minutes
+    // after the last one, so the earliest valid time is
+    // max(now, lastTemporalEvent + 300). This replaces the old
+    // Duration(300) registration, whose periodic phase could add up to
+    // 5 minutes of extra wait after a settings save.
+    hidden function scheduleEarliestFetch() as Void {
+        var provider = (Application.Properties.getValue("weatherProvider") as Number);
+        if (provider != 1 && provider != 2) {
+            Background.deleteTemporalEvent();
+            return;
+        }
+        var now = Time.now().value();
+        var next = now;
+        if (Background has :getLastTemporalEventTime) {
+            var lastEvent = Background.getLastTemporalEventTime();
+            if (lastEvent != null && lastEvent.value() + 300 > next) {
+                next = lastEvent.value() + 300;
+            }
+        }
+        try {
+            Background.registerForTemporalEvent(new Time.Moment(next));
+        } catch (e) {
+            // Too soon after the last event despite the check above
+            // (clock or registration race): fall back to 5 minutes out.
+            try {
+                Background.registerForTemporalEvent(new Time.Moment(now + 300));
+            } catch (e2) {}
         }
     }
 
@@ -60,10 +91,13 @@ class Segment34App extends Application.AppBase {
                 // the next fetch out indefinitely.
                 var next = (lastUpdate as Number) + interval;
                 var now = Time.now().value();
-                if (next <= now) { next = now + 300; }
-                Background.registerForTemporalEvent(new Time.Moment(next));
+                if (next <= now) {
+                    scheduleEarliestFetch();
+                } else {
+                    Background.registerForTemporalEvent(new Time.Moment(next));
+                }
             } else {
-                Background.registerForTemporalEvent(new Time.Duration(300));
+                scheduleEarliestFetch();
             }
         } else {
             Background.deleteTemporalEvent();
