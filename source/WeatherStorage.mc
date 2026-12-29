@@ -169,12 +169,16 @@ class WeatherStorage {
             if (obsTime == null) { obsTime = ccTimestamp; }
             ret.observationTimestamp = obsTime as Number;
             // OWM only includes windGust and precipitationAmount "where available" in
-            // current conditions. Fill gaps from the nearest forecast entry.
-            if (hf_data != null && (ret.windGust == null || ret.precipitationAmount == null)) {
+            // current conditions, and precipitationChance only comes from the
+            // forecast. Fill gaps from the nearest forecast entry so "p" does
+            // not blank out between the current-conditions fetch overwriting
+            // current_conditions and the chained forecast fetch landing.
+            if (hf_data != null && (ret.windGust == null || ret.precipitationAmount == null || ret.precipitationChance == null)) {
                 var nearestEntry = _nearestEntry(hf_data, now);
                 if (nearestEntry != null) {
                     if (ret.windGust == null) { ret.windGust = nearestEntry.get("windGust") as Float; }
                     if (ret.precipitationAmount == null) { ret.precipitationAmount = nearestEntry.get("precipitationAmount") as Float; }
+                    if (ret.precipitationChance == null) { ret.precipitationChance = nearestEntry.get("precipitationChance") as Number; }
                 }
             }
         } else {

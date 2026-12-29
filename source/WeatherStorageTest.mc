@@ -39,6 +39,23 @@ function testReadFillsGapsFromNearestPastSlot(logger as Test.Logger) as Boolean 
 }
 
 (:test)
+function testReadFillsPrecipChanceFromNearestSlot(logger as Test.Logger) as Boolean {
+    var now = Time.now().value();
+    // Fresh current conditions without precipitationChance: the state between
+    // the OWM current fetch landing and the chained forecast fetch landing.
+    Application.Storage.setValue("current_conditions", { "timestamp" => now - 60, "temperature" => 5 });
+    Application.Storage.setValue("hourly_forecast", [
+        { "forecastTime" => now - 3600, "precipitationChance" => 10 },
+        { "forecastTime" => now + 100,  "precipitationChance" => 100 },
+        { "forecastTime" => now + 3700, "precipitationChance" => 90 }
+    ]);
+    var w = new WeatherStorage().read();
+    Application.Storage.deleteValue("current_conditions");
+    Application.Storage.deleteValue("hourly_forecast");
+    return w.precipitationChance == 100;
+}
+
+(:test)
 function testReadExpiredConditionsUseLatestPastSlot(logger as Test.Logger) as Boolean {
     var now = Time.now().value();
     Application.Storage.setValue("current_conditions", { "timestamp" => now - 7200, "condition" => 40 });

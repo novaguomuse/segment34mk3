@@ -33,7 +33,12 @@ class OpenWeatherService {
 
     hidden function fetchForecast() as Void {
         if (_apiKey.length() == 0) { return; }
-        var cnt = RainForecast.isEnabled() ? 24 : 8;
+        // Always 8 entries (24h). 24 entries is ~11.8KB of JSON, which the
+        // background process cannot hold as a Dictionary: on device the
+        // forecast callback returns an error (OWM: FORECAST FAILED) while
+        // the 8-entry request (~4.1KB) succeeds. RainForecast therefore
+        // decides within 24h or reports DRY/RAIN 1D+.
+        var cnt = 8;
         Communications.makeWebRequest(
             "https://api.openweathermap.org/data/2.5/forecast",
             { "lat" => _lat, "lon" => _lon, "appid" => _apiKey, "units" => "metric", "cnt" => cnt },
@@ -83,6 +88,14 @@ class OpenWeatherService {
             var fLow  = Application.Storage.getValue("owm_forecast_low");
             if (fHigh != null) { cc_data["highTemperature"] = fHigh as Number; }
             if (fLow  != null) { cc_data["lowTemperature"]  = fLow  as Number; }
+            // Precipitation chance also only comes from the forecast. Carry
+            // the previous forecast's value over so "p" does not blank out
+            // until the chained forecast fetch lands and patches it.
+            var oldCc = Application.Storage.getValue("current_conditions") as Dictionary?;
+            if (oldCc != null) {
+                var oldPop = oldCc.get("precipitationChance");
+                if (oldPop != null) { cc_data["precipitationChance"] = oldPop as Number; }
+            }
         }
 
         var wind = data.get("wind") as Dictionary?;
@@ -141,7 +154,7 @@ class OpenWeatherService {
     function onForecastResponse(responseCode as Number, data as Dictionary?) as Void {
         //System.println(["OWM onForecastResponse", responseCode, data]);
         if (responseCode != 200 || data == null) {
-            Application.Storage.setValue("wx_error", "OWM: FORECAST FAILED");
+            Application.Storage.setValue("wx_error", "OWM FCST " + responseCode.toString());
             scheduleNext(false);
             return;
         }
