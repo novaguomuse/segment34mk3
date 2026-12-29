@@ -153,7 +153,9 @@ class FetchPolicy {
             storedCount as Number, now as Number) as Array {
         var day = now / 86400;
         if (storedDay < day) { return [true, day, 1]; }
-        if (storedCount >= 500) { return [false, storedDay, storedCount]; }
+        if (storedCount < 0 || storedCount >= 500) {
+            return [false, storedDay, storedCount < 0 ? 500 : storedCount];
+        }
         return [true, storedDay, storedCount + 1];
     }
 

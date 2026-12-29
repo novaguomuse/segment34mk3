@@ -21,6 +21,8 @@ class OpenWeatherService {
     hidden var _oneCallNeeded as Number = 0;
     hidden var _oneCallPage as Number = 0;
     hidden var _oneCallLastT as Number = 0;
+    hidden var _oneCallNextStart as Number = 0;
+    hidden var _oneCallNextCnt as Number = 10;
 
     function initialize() {}
 
@@ -55,8 +57,10 @@ class OpenWeatherService {
         _oneCallEntries = [] as Array<Dictionary>;
         _oneCallPage = 0;
         _oneCallLastT = 0;
+        _oneCallNextCnt = 10;
         var now = Time.now().value();
         _oneCallStart = (now / 3600) * 3600;
+        _oneCallNextStart = _oneCallStart;
         var sched = FetchPolicy.currentSchedule();
         _oneCallNeeded = (sched == null) ? 24 : FetchPolicy.hourlySlotCount(
             now, System.getClockTime().timeZoneOffset,
@@ -76,14 +80,18 @@ class OpenWeatherService {
     }
 
     hidden function fetchOneCallPage() as Void {
-        if (!reserveOneCall()) { fetchLegacyForecast(); return; }
         var remaining = _oneCallNeeded - _oneCallEntries.size();
-        var cnt = remaining < 10 ? remaining : 10;
-        if (cnt <= 0) { finishOneCall(); return; }
+        if (remaining <= 0) { finishOneCall(); return; }
+        if (_oneCallPage >= 8) { fetchLegacyForecast(); return; }
+        if (!reserveOneCall()) { fetchLegacyForecast(); return; }
+        var cnt = _oneCallNextCnt;
+        if (cnt > remaining) { cnt = remaining; }
+        if (cnt > 10) { cnt = 10; }
+        if (cnt <= 0) { cnt = remaining < 10 ? remaining : 10; }
         Communications.makeWebRequest(
             "https://api.openweathermap.org/data/4.0/onecall/timeline/1h",
             { "lat" => _lat, "lon" => _lon, "appid" => _apiKey,
-              "units" => "metric", "start" => _oneCallStart + _oneCallPage * 36000,
+              "units" => "metric", "start" => _oneCallNextStart,
               "cnt" => cnt },
             { :method => Communications.HTTP_REQUEST_METHOD_GET,
               :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON },
@@ -91,34 +99,137 @@ class OpenWeatherService {
         );
     }
 
-    function onOneCallResponse(responseCode as Number, data as Dictionary?) as Void {
-        if (responseCode != 200 || data == null) { fetchLegacyForecast(); return; }
+    // Parse one official One Call 4.0 hourly page:
+    // {lat, lon, timezone, timezone_offset, data:[{dt,temp,pop,weather,
+    // wind_speed,wind_deg,wind_gust,uvi,rain:{1h},snow:{1h}}], prev, next}
+    // next/prev are fully prepared URLs; only start/cnt are extracted
+    // from next (appid in URL is never reused or logged).
+    // Returns [ok, entries, nextStart, nextCnt, lastDt].
+    // Duplicate boundary slot is skipped; any gap, out-of-order slot,
+    // malformed record, or non-progressing next makes ok=false so the
+    // caller falls back to the legacy 3h forecast.
+    static function parseOneCallPage(data as Dictionary, expectedStart as Number,
+            lastDt as Number, maxEntries as Number) as Array {
+        var fail = [false, [] as Array<Dictionary>, 0, 0, lastDt] as Array;
         var list = data.get("data") as Array?;
-        if (list == null || list.size() == 0) { fetchLegacyForecast(); return; }
-        for (var i = 0; i < list.size(); i++) {
-            var e = list[i] as Dictionary;
-            var dt = e.get("dt");
-            if (dt == null || (dt as Number) <= _oneCallLastT) { continue; }
-            _oneCallLastT = dt as Number;
+        if (list == null || list.size() == 0) { return fail; }
+        var entries = [] as Array<Dictionary>;
+        var expected = expectedStart;
+        var last = lastDt;
+        for (var i = 0; i < list.size() && entries.size() < maxEntries; i++) {
+            var e = list[i] as Dictionary?;
+            if (e == null) { return fail; }
+            var dtObj = (e as Dictionary).get("dt");
+            if (dtObj == null) { return fail; }
+            var dt = (dtObj as Numeric).toNumber();
+            if (dt == last) { continue; }
+            // First record may be current hour or next hour if start is
+            // rounded by the API; after that slots must be contiguous.
+            if (last == 0 && entries.size() == 0) {
+                if (dt < expectedStart || dt > expectedStart + 3600) { return fail; }
+                expected = dt;
+            }
+            if (dt != expected) { return fail; }
             var tmp = {} as Dictionary;
-            tmp["forecastTime"] = dt as Number;
-            var weather = e.get("weather") as Array?;
+            tmp["forecastTime"] = dt;
+            var weather = (e as Dictionary).get("weather") as Array?;
             if (weather != null && weather.size() > 0) {
                 var id = (weather[0] as Dictionary).get("id");
-                if (id != null) { tmp["condition"] = owmCodeToGarmin(id as Number); tmp["owmConditionId"] = id as Number; }
+                if (id != null) {
+                    tmp["condition"] = owmCodeToGarmin((id as Numeric).toNumber());
+                    tmp["owmConditionId"] = (id as Numeric).toNumber();
+                }
             }
-            if (e.get("temp") != null) { tmp["temperature"] = Math.round(e.get("temp") as Float).toNumber(); }
-            if (e.get("wind_speed") != null) { tmp["windSpeed"] = (e.get("wind_speed") as Float).toFloat(); }
-            if (e.get("wind_deg") != null) { tmp["windBearing"] = e.get("wind_deg") as Number; }
-            if (e.get("wind_gust") != null) { tmp["windGust"] = (e.get("wind_gust") as Float).toFloat(); }
-            if (e.get("pop") != null) { tmp["precipitationChance"] = Math.round((e.get("pop") as Float) * 100).toNumber(); }
-            if (e.get("uvi") != null) { tmp["uvIndex"] = e.get("uvi"); }
-            _oneCallEntries.add(tmp);
-            if (_oneCallEntries.size() >= _oneCallNeeded) { break; }
+            var temp = (e as Dictionary).get("temp");
+            if (temp != null) { tmp["temperature"] = Math.round((temp as Numeric).toFloat()).toNumber(); }
+            var ws = (e as Dictionary).get("wind_speed");
+            if (ws != null) { tmp["windSpeed"] = (ws as Numeric).toFloat(); }
+            var wd = (e as Dictionary).get("wind_deg");
+            if (wd != null) { tmp["windBearing"] = (wd as Numeric).toNumber(); }
+            var wg = (e as Dictionary).get("wind_gust");
+            if (wg != null) { tmp["windGust"] = (wg as Numeric).toFloat(); }
+            var pop = (e as Dictionary).get("pop");
+            if (pop != null) {
+                var p = (pop as Numeric).toFloat();
+                if (p < 0.0f) { p = 0.0f; }
+                if (p > 1.0f) { p = 1.0f; }
+                tmp["precipitationChance"] = Math.round(p * 100).toNumber();
+            }
+            var uvi = (e as Dictionary).get("uvi");
+            if (uvi != null) { tmp["uvIndex"] = (uvi as Numeric).toFloat(); }
+            var precip = 0.0f;
+            var rain = (e as Dictionary).get("rain") as Dictionary?;
+            if (rain != null && (rain as Dictionary).get("1h") != null) {
+                precip += ((rain as Dictionary).get("1h") as Numeric).toFloat();
+            }
+            var snow = (e as Dictionary).get("snow") as Dictionary?;
+            if (snow != null && (snow as Dictionary).get("1h") != null) {
+                precip += ((snow as Dictionary).get("1h") as Numeric).toFloat();
+            }
+            if (precip > 0.0f) { tmp["precipitationAmount"] = precip; }
+            entries.add(tmp);
+            last = dt;
+            expected = dt + 3600;
         }
+        if (entries.size() == 0) { return fail; }
+        var nextStart = 0;
+        var nextCnt = 0;
+        var next = data.get("next") as String?;
+        if (next != null) {
+            var parsed = parseOneCallNext(next as String);
+            nextStart = parsed[0] as Number;
+            nextCnt = parsed[1] as Number;
+            // A next link must advance exactly to the next needed slot.
+            if (nextStart != 0 && nextStart != expected) { return fail; }
+        }
+        return [true, entries, nextStart, nextCnt, last] as Array;
+    }
+
+    // [start, cnt] from an official next URL, [0,0] if absent/invalid.
+    static function parseOneCallNext(url as String) as Array {
+        var prefix = "https://api.openweathermap.org/data/4.0/onecall/timeline/1h?";
+        if (url.length() <= prefix.length()
+                || !url.substring(0, prefix.length()).equals(prefix)) {
+            return [0, 0] as Array;
+        }
+        return [queryParamNumber(url, "start"),
+            queryParamNumber(url, "cnt")] as Array;
+    }
+
+    static function queryParamNumber(url as String, name as String) as Number {
+        var needle = name + "=";
+        var idx = url.find(needle);
+        if (idx == null) { return 0; }
+        var start = (idx as Number) + needle.length();
+        var value = 0;
+        var seen = false;
+        for (var i = start; i < url.length(); i++) {
+            var ch = url.substring(i, i + 1);
+            if (ch.equals("&")) { break; }
+            var digit = "0123456789".find(ch);
+            if (digit == null) { return 0; }
+            value = value * 10 + (digit as Number);
+            seen = true;
+        }
+        return seen ? value : 0;
+    }
+
+    function onOneCallResponse(responseCode as Number, data as Dictionary?) as Void {
+        if (responseCode != 200 || data == null) { fetchLegacyForecast(); return; }
+        var remaining = _oneCallNeeded - _oneCallEntries.size();
+        var expected = (_oneCallLastT == 0) ? _oneCallStart : _oneCallLastT + 3600;
+        var parsed = parseOneCallPage(data as Dictionary, expected,
+            _oneCallLastT, remaining);
+        if (!(parsed[0] as Boolean)) { fetchLegacyForecast(); return; }
+        var entries = parsed[1] as Array<Dictionary>;
+        for (var i = 0; i < entries.size(); i++) { _oneCallEntries.add(entries[i]); }
+        _oneCallLastT = parsed[4] as Number;
         _oneCallPage++;
         if (_oneCallEntries.size() >= _oneCallNeeded) { finishOneCall(); return; }
-        if (_oneCallPage >= 4) { fetchLegacyForecast(); return; }
+        var nextStart = parsed[2] as Number;
+        if (nextStart == 0) { fetchLegacyForecast(); return; }
+        _oneCallNextStart = nextStart;
+        _oneCallNextCnt = parsed[3] as Number;
         fetchOneCallPage();
     }
 
