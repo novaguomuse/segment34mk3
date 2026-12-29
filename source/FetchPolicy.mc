@@ -92,6 +92,16 @@ class FetchPolicy {
         return cnt > 8 && !alreadyRetried;
     }
 
+
+    // [delaySec, retryUsedNext]. First failure: one retry in 300s.
+    // Retry failure: normal effective interval, state reset so next
+    // regular cycle may again retry once. No repeated 5-min retries.
+    static function failureDecision(retryUsed as Boolean,
+            normalInterval as Number) as Array {
+        if (!retryUsed) { return [300, true]; }
+        return [normalInterval, false];
+    }
+
     // [sleepSec, wakeSec] from Garmin profile, or null if unavailable.
     static function currentSchedule() as Array? {
         try {

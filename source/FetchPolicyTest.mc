@@ -84,3 +84,13 @@ function testTomorrowWindowWakeMinusOneToSleep(logger as Test.Logger) as Boolean
         && window[1] == midnight + 30 * 3600
         && window[2] == midnight + 46 * 3600;
 }
+
+(:test)
+function testFailureRetryOnceThenNormalInterval(logger as Test.Logger) as Boolean {
+    var first = FetchPolicy.failureDecision(false, 900);
+    var second = FetchPolicy.failureDecision(true, 900);
+    var hourly = FetchPolicy.failureDecision(true, 3600);
+    return first[0] == 300 && first[1] == true
+        && second[0] == 900 && second[1] == false
+        && hourly[0] == 3600 && hourly[1] == false;
+}

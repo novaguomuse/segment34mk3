@@ -74,7 +74,21 @@ class OpenWeatherService {
     }
 
     hidden function scheduleNext(success as Boolean) as Void {
-        var delay = success ? FetchPolicy.currentInterval() : 300;
+        var delay = FetchPolicy.currentInterval();
+        if (success) {
+            Application.Storage.deleteValue("wx_retry_used");
+        } else {
+            var retryUsed = Application.Storage.getValue("wx_retry_used") as Boolean?;
+            var decision = FetchPolicy.failureDecision(
+                retryUsed != null && (retryUsed as Boolean), delay);
+            delay = decision[0] as Number;
+            if (decision[1] as Boolean) {
+                Application.Storage.setValue("wx_retry_used", true);
+            } else {
+                Application.Storage.deleteValue("wx_retry_used");
+            }
+        }
+        // scheduleAt defers out of sleep to wake-1h.
         FetchPolicy.scheduleAt(Time.now().value() + delay);
     }
 
