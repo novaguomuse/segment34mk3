@@ -68,7 +68,32 @@ jobs:
           test -f "$SDK/bin/monkeybrains.jar"
           test -n "$CIQ_SIGNING_KEY_B64"
           printf %s "$CIQ_SIGNING_KEY_B64" | base64 -d > /tmp/developer_key.der
-          sed -i 's/>Segment34 Mk3</>Segment34 MkIII Personal Beta</g' resources*/strings/strings.xml
+sed -i 's/>Segment34 Mk3</>Segment34 MkIII Personal Beta</g' resources*/strings/strings.xml
+          sed -i 's|<property id="colorTheme" type="number">8</property>|<property id="colorTheme" type="number">31</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="nightColorTheme" type="number">-1</property>|<property id="nightColorTheme" type="number">30</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="nightThemeActivation" type="number">0</property>|<property id="nightThemeActivation" type="number">2</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="colorOverride" type="string"></property>|<property id="colorOverride" type="string">#000000 #ff6600 #000000 #000000 #ff6600 #000000 #cc5200 #e65c00 #000000 #cc5200 #cc5200 #cc5200 #cc5200</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="colorOverride2" type="string"></property>|<property id="colorOverride2" type="string">#000000 #ec5800 #000000 #000000 #dbeafe #000000 #3a86ff #dbeafe #000000 #3a86ff #3a86ff #3a86ff #dbeafe</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="hourFormat" type="number">0</property>|<property id="hourFormat" type="number">2</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="timeSeparator" type="number">4</property>|<property id="timeSeparator" type="number">0</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="tempUnit" type="number">0</property>|<property id="tempUnit" type="number">2</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="distanceUnit" type="number">0</property>|<property id="distanceUnit" type="number">2</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="notificationCountShows" type="number">32</property>|<property id="notificationCountShows" type="number">-2</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="sunriseFieldShows" type="number">35</property>|<property id="sunriseFieldShows" type="number">55</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="sunsetFieldShows" type="number">36</property>|<property id="sunsetFieldShows" type="number">36</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="fontSize" type="number">0</property>|<property id="fontSize" type="number">1</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="weatherLine2Shows" type="number">61</property>|<property id="weatherLine2Shows" type="number">-2</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="weatherFormat1" type="string">t w p</property>|<property id="weatherFormat1" type="string">o, c</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="leftValueShows" type="number">5</property>|<property id="leftValueShows" type="number">13</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="middleValueShows" type="number">9</property>|<property id="middleValueShows" type="number">5</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="rightValueShows" type="number">0</property>|<property id="rightValueShows" type="number">9</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="bottomFieldShows" type="number">16</property>|<property id="bottomFieldShows" type="number">30</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="leftBarShows" type="number">1</property>|<property id="leftBarShows" type="number">2</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="rightBarShows" type="number">2</property>|<property id="rightBarShows" type="number">1</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="dateFormat" type="number">0</property>|<property id="dateFormat" type="number">1</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="dateCustomFormat" type="string">o, d n</property>|<property id="dateCustomFormat" type="string">o n d</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="weatherProvider" type="number">0</property>|<property id="weatherProvider" type="number">1</property>|' resources/settings/properties.xml
+          sed -i 's|<property id="owmRefreshInterval" type="number">7200</property>|<property id="owmRefreshInterval" type="number">900</property>|' resources/settings/properties.xml
           mkdir -p out
           java -Xms1g -Dfile.encoding=UTF-8 -jar "$SDK/bin/monkeybrains.jar" \
             -o out/Segment34Mk3-fr970-fixed.prg -f monkey.jungle \
