@@ -777,7 +777,7 @@ class Segment34View extends WatchUi.WatchFace {
             fontSmallData = loadFontVariant(Rez.Fonts.led, Rez.Fonts.led_inbetween, Rez.Fonts.led_lines, propSmallFontVariant);
             fontBottomData = loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propBottomFontVariant);
             fontLabel = Application.loadResource(Rez.Fonts.storre);
-            fontTopData = loadFontVariant(Rez.Fonts.led, Rez.Fonts.led_inbetween, Rez.Fonts.led_lines, propSmallFontVariant);
+            fontTopData = loadFontVariant(Rez.Fonts.led_top24, Rez.Fonts.led_top24_readable, Rez.Fonts.led_top24_lines, propSmallFontVariant);
             fontAODData = Application.loadResource(Rez.Fonts.led);
             fontBattery = fontTinyData;
 
@@ -794,7 +794,7 @@ class Segment34View extends WatchUi.WatchFace {
             fontSmallData = loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propSmallFontVariant);
             fontBottomData = loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propBottomFontVariant);
             fontLabel = fontTinyData;
-            fontTopData = loadFontVariant(Rez.Fonts.led, Rez.Fonts.led_inbetween, Rez.Fonts.led_lines, propSmallFontVariant);
+            fontTopData = loadFontVariant(Rez.Fonts.led_top24, Rez.Fonts.led_top24_readable, Rez.Fonts.led_top24_lines, propSmallFontVariant);
             fontAODData = Application.loadResource(Rez.Fonts.led_big);
             fontBattery = Application.loadResource(Rez.Fonts.led_lines);
 
@@ -1309,11 +1309,11 @@ class Segment34View extends WatchUi.WatchFace {
                 dc.drawText(centerX, yn3 + ((top_data_height + tinyDataHeight) / 2) + 2, fontMoon, values[:dataMoon], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             } else {
                 if(top_data_height == marginY) {
-                    // Top labels hidden: in-between font (led 20, vs tiny 13
+                    // Top labels hidden: top font 24, vs tiny 13
                     // and small-data 27), pair drawn as one centered string
                     // so neither field clips the round edge.
                     var pairFont = (fontTopData != null) ? fontTopData : fontTinyData;
-                    dc.drawText(centerX, yn3 + 4, pairFont, topPairString(values[:dataTopLeft] as String, values[:dataTopRight] as String), Graphics.TEXT_JUSTIFY_CENTER);
+                    dc.drawText(centerX, yn3 + 6, pairFont, topPairString(values[:dataTopLeft] as String, values[:dataTopRight] as String), Graphics.TEXT_JUSTIFY_CENTER);
                 } else {
                     dc.drawText(centerX - top_field_center_offset, yn3 + top_data_height, top_field_font, values[:dataTopLeft], Graphics.TEXT_JUSTIFY_RIGHT);
                     dc.drawText(centerX + top_field_center_offset, yn3 + top_data_height, top_field_font, values[:dataTopRight], Graphics.TEXT_JUSTIFY_LEFT);
