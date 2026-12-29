@@ -88,7 +88,7 @@ class Segment34App extends Application.AppBase {
     hidden function updateTemporalEvent() as Void {
         var provider = (Application.Properties.getValue("weatherProvider") as Number);
         if (provider == 1 || provider == 2) {
-            var interval = Application.Properties.getValue("owmRefreshInterval") as Number;
+            var interval = FetchPolicy.currentInterval();
             var lastUpdate = Application.Storage.getValue("wx_last_update") as Number?;
             if (lastUpdate != null) {
                 // Anchor to the last successful update. Re-registering a

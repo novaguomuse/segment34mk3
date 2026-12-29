@@ -50,9 +50,8 @@ class OpenWeatherService {
     }
 
     hidden function scheduleNext(success as Boolean) as Void {
-        var interval = Application.Properties.getValue("owmRefreshInterval") as Number;
-        var delay = success ? interval : 300;
-        Background.registerForTemporalEvent(new Time.Moment(Time.now().value() + delay));
+        var delay = success ? FetchPolicy.currentInterval() : 300;
+        FetchPolicy.scheduleAt(Time.now().value() + delay);
     }
 
     // Receives current-conditions JSON from OWM and stores it in Application.Storage

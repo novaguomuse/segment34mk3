@@ -1,0 +1,97 @@
+import Toybox.Application;
+import Toybox.Background;
+import Toybox.Lang;
+import Toybox.System;
+import Toybox.Time;
+import Toybox.UserProfile;
+
+(:background)
+class FetchPolicy {
+    // Pure interval decision. Hourly floor only stretches, never shortens
+    // a configured interval longer than an hour.
+    static function effectiveInterval(configured as Number, battery as Float,
+            charging as Boolean, condition as Number, rainWithin24h as Boolean) as Number {
+        var hourly = 3600;
+        if (configured > hourly) { hourly = configured; }
+        if (!charging && battery <= 20.0f) { return hourly; }
+        // Garmin condition 0 is clear. Anything else respects settings.
+        if (condition == 0 && !rainWithin24h) { return hourly; }
+        return configured;
+    }
+
+    // Resume epoch if now is in [sleepTime, wakeTime - 1h), else 0.
+    // sleepSec/wakeSec are seconds from local midnight.
+    static function sleepResumeTime(now as Number, tzOffsetSec as Number,
+            sleepSec as Number, wakeSec as Number) as Number {
+        if (sleepSec < 0 || wakeSec < 0 || sleepSec == wakeSec) { return 0; }
+        var localNow = now + tzOffsetSec;
+        var localMidnight = (localNow / 86400) * 86400;
+        var resumeSec = wakeSec - 3600;
+        if (sleepSec > wakeSec) {
+            // Overnight, e.g. 22:00 to 07:00, resume 06:00.
+            if (localNow >= localMidnight + sleepSec) {
+                return localMidnight + 86400 + resumeSec - tzOffsetSec;
+            }
+            if (localNow < localMidnight + resumeSec) {
+                return localMidnight + resumeSec - tzOffsetSec;
+            }
+            return 0;
+        }
+        if (localNow >= localMidnight + sleepSec
+                && localNow < localMidnight + resumeSec) {
+            return localMidnight + resumeSec - tzOffsetSec;
+        }
+        return 0;
+    }
+
+    static function currentSleepResumeTime(now as Number) as Number {
+        try {
+            var profile = UserProfile.getProfile();
+            if (profile == null || profile.sleepTime == null || profile.wakeTime == null) {
+                return 0;
+            }
+            return sleepResumeTime(now, System.getClockTime().timeZoneOffset,
+                (profile.sleepTime as Time.Duration).value(),
+                (profile.wakeTime as Time.Duration).value());
+        } catch (e) {
+            return 0;
+        }
+    }
+
+    static function rainWithin24h(now as Number) as Boolean {
+        var rf = Application.Storage.getValue("rain_forecast") as Array?;
+        if (rf != null && rf.size() >= 2) {
+            var kind = rf[0] as Number;
+            var at = rf[1] as Number;
+            if (kind == 3) { return true; }
+            if (kind == 0 && at > now && at <= now + 86400) { return true; }
+        }
+        var tomorrow = Application.Storage.getValue("tomorrow_weather") as Array?;
+        if (tomorrow != null && tomorrow.size() >= 5) {
+            var rainStart = tomorrow[4] as Number;
+            if (rainStart > now && rainStart <= now + 86400) { return true; }
+        }
+        return false;
+    }
+
+    static function currentInterval() as Number {
+        var configured = Application.Properties.getValue("owmRefreshInterval") as Number;
+        var stats = System.getSystemStats();
+        var condition = -1;
+        var cc = Application.Storage.getValue("current_conditions") as Dictionary?;
+        if (cc != null && cc.get("condition") != null) {
+            condition = cc.get("condition") as Number;
+        }
+        return effectiveInterval(configured, stats.battery, stats.charging,
+            condition, rainWithin24h(Time.now().value()));
+    }
+
+    // Register next fetch, pushed out of sleep window to resume time.
+    static function scheduleAt(next as Number) as Void {
+        var resume = currentSleepResumeTime(Time.now().value());
+        if (resume > next) { next = resume; }
+        try {
+            Background.registerForTemporalEvent(new Time.Moment(next));
+        } catch (e) {}
+    }
+}

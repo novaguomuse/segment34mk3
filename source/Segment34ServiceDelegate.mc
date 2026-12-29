@@ -13,6 +13,11 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
     }
 
     function onTemporalEvent() as Void {
+        var resume = FetchPolicy.currentSleepResumeTime(Time.now().value());
+        if (resume > 0) {
+            Background.registerForTemporalEvent(new Time.Moment(resume));
+            return;
+        }
         var weatherProvider = Application.Properties.getValue("weatherProvider") as Number;
 
         if (weatherProvider != 1 && weatherProvider != 2) { return; }
@@ -60,7 +65,7 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
         // Rate-limit: skip fetch if data is fresh and location hasn't changed.
         var now = Time.now().value();
         var lastUpdate = Application.Storage.getValue("wx_last_update") as Number?;
-        var interval = Application.Properties.getValue("owmRefreshInterval") as Number;
+        var interval = FetchPolicy.currentInterval();
         if (lastUpdate != null && now - lastUpdate < interval && !locationChangedSignificantly(lat, lon)) {
             // Reschedule for when the interval actually expires instead of
             // waiting another full Duration period.
