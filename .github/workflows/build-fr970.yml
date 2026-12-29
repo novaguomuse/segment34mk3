@@ -58,14 +58,15 @@ jobs:
           "$CIQ_CLI" device download -m manifest.xml --include-fonts
           test -f "$HOME/.Garmin/ConnectIQ/Devices/fr970/compiler.json"
 
-      - name: Build PRG
+      - name: Build PRG and beta IQ
+        env:
+          CIQ_SIGNING_KEY_B64: ${{ secrets.CIQ_SIGNING_KEY_B64 }}
         run: |
           set -euo pipefail
           SDK="$("$CIQ_CLI" sdk current-path)"
           test -f "$SDK/bin/monkeybrains.jar"
-          openssl genrsa -out /tmp/developer_key.pem 4096
-          openssl pkcs8 -topk8 -inform PEM -outform DER \
-            -in /tmp/developer_key.pem -out /tmp/developer_key.der -nocrypt
+          test -n "$CIQ_SIGNING_KEY_B64"
+          printf %s "$CIQ_SIGNING_KEY_B64" | base64 -d > /tmp/developer_key.der
           mkdir -p out
           java -Xms1g -Dfile.encoding=UTF-8 -jar "$SDK/bin/monkeybrains.jar" \
             -o out/Segment34Mk3-fr970-fixed.prg -f monkey.jungle \
@@ -73,14 +74,22 @@ jobs:
           java -Xms1g -Dfile.encoding=UTF-8 -jar "$SDK/bin/monkeybrains.jar" \
             -o out/Segment34Mk3-fr970-test.prg -f monkey.jungle \
             -y /tmp/developer_key.der -d fr970 -w --unit-test
-          sha256sum out/*.prg
+          sed -i 's/455e8e12-100c-47b5-821d-2d3061bfa853/9ac5d852-e4a4-4d52-b709-a5db34e62711/' manifest.xml
+          python3 -c "import re; s=open('manifest.xml').read(); s=re.sub(r'\s*<iq:product id=\"(?!fr970\")[^\"]+\"/>', '', s); open('manifest.xml','w').write(s)"
+          grep -c 'iq:product' manifest.xml
+          java -Xms1g -Dfile.encoding=UTF-8 -jar "$SDK/bin/monkeybrains.jar" \
+            -o out/Segment34Mk3-fr970-beta.iq -f monkey.jungle \
+            -y /tmp/developer_key.der -e -w -r
+          sha256sum out/*.prg out/*.iq
           ls -lh out/
 
       - name: Upload PRG artifact
         uses: actions/upload-artifact@v4
         with:
           name: segment34mk3-fr970
-          path: out/*.prg
+          path: |
+            out/*.prg
+            out/*.iq
           if-no-files-found: error
 
       - name: Delete Garmin token and device files from runner
