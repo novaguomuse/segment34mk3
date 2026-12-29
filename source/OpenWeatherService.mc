@@ -69,6 +69,210 @@ class OpenWeatherService {
             return;
         }
         Application.Storage.deleteValue("wx_error");
+
+        var now = Time.now().value();
+        var cc_data = {} as Dictionary;
+
+        var main = data.get("main") as Dictionary?;
+        if (main != null) {
+            var temp = main.get("temp");
+            if (temp != null) { cc_data["temperature"] = Math.round(temp as Float).toNumber(); }
+            var feelsLike = main.get("feels_like");
+            if (feelsLike != null) { cc_data["feelsLikeTemperature"] = (feelsLike as Numeric).toFloat(); }
+            var humidity = main.get("humidity");
+            if (humidity != null) { cc_data["relativeHumidity"] = humidity as Number; }
+            // High/low come from forecast aggregation (owm_forecast_high/low), not
+            // from the current-conditions endpoint whose temp_max/temp_min only
+            // reflect the current 3-hour observation window.
+            var fHigh = Application.Storage.getValue("owm_forecast_high");
+            var fLow  = Application.Storage.getValue("owm_forecast_low");
+            if (fHigh != null) { cc_data["highTemperature"] = fHigh as Number; }
+            if (fLow  != null) { cc_data["lowTemperature"]  = fLow  as Number; }
+            // Precipitation chance also only comes from the forecast. Carry
+            // the previous forecast's value over so "p" does not blank out
+            // until the chained forecast fetch lands and patches it.
+            var oldCc = Application.Storage.getValue("current_conditions") as Dictionary?;
+            if (oldCc != null) {
+                var oldPop = oldCc.get("precipitationChance");
+                if (oldPop != null) { cc_data["precipitationChance"] = oldPop as Number; }
+            }
+        }
+
+        var wind = data.get("wind") as Dictionary?;
+        if (wind != null) {
+            var speed = wind.get("speed");
+            if (speed != null) { cc_data["windSpeed"] = (speed as Float).toFloat(); }
+            var deg = wind.get("deg");
+            if (deg != null) { cc_data["windBearing"] = deg as Number; }
+            var gust = wind.get("gust");
+            if (gust != null) { cc_data["windGust"] = (gust as Float).toFloat(); }
+        }
+
+        var rain = data.get("rain") as Dictionary?;
+        var snow = data.get("snow") as Dictionary?;
+        var precipMmh = 0.0f;
+        if (rain != null) {
+            var r1h = rain.get("1h");
+            if (r1h != null) { precipMmh += (r1h as Float).toFloat(); }
+        }
+        if (snow != null) {
+            var s1h = snow.get("1h");
+            if (s1h != null) { precipMmh += (s1h as Float).toFloat(); }
+        }
+        if (precipMmh > 0.0f) { cc_data["precipitationAmount"] = precipMmh; }
+
+        var weather = data.get("weather") as Array?;
+        if (weather != null && weather.size() > 0) {
+            var w0 = weather[0] as Dictionary;
+            var id = w0.get("id");
+            if (id != null) {
+                cc_data["condition"] = owmCodeToGarmin(id as Number);
+                cc_data["owmConditionId"] = id as Number;
+            }
+        }
+
+        // Grab UV index from Garmin's live data if available (OWM free tier lacks it).
+        if ((Weather has :getCurrentConditions)) {
+            var garminCc = Weather.getCurrentConditions();
+            if (garminCc != null && (garminCc has :uvIndex) && garminCc.uvIndex != null) {
+                cc_data["uvIndex"] = garminCc.uvIndex;
+            }
+        }
+
+        var cityName = data.get("name");
+        if (cityName != null) { cc_data["cityName"] = cityName as String; }
+
+        cc_data["observationLocationPosition"] = [_lat, _lon];
+        var dt = data.get("dt");
+        if (dt != null) { cc_data["observationTime"] = dt as Number; }
+        cc_data["timestamp"] = now;
+        Application.Storage.setValue("current_conditions", cc_data);
+        Application.Storage.setValue("wx_last_update", now);
+        fetchForecast();
+    }
+
+    // Receives 3-hour forecast JSON from OWM and stores it in Application.Storage.
+    function onForecastResponse(responseCode as Number, data as Dictionary?) as Void {
+        //System.println(["OWM onForecastResponse", responseCode, data]);
+        if (responseCode != 200 || data == null) {
+            Application.Storage.setValue("wx_error", "OWM FCST " + responseCode.toString());
+            scheduleNext(false);
+            return;
+        }
+
+        var list = data.get("list") as Array?;
+        if (list == null || list.size() == 0) {
+            Application.Storage.setValue("wx_error", "OWM: FORECAST FAILED");
+            scheduleNext(false);
+            return;
+        }
+
+        var size = list.size();
+        var hfCount = (size < 8) ? size : 8;
+        var hf_data = [] as Array<Dictionary>;
+        for (var i = 0; i < hfCount; i++) {
+            var entry = list[i] as Dictionary;
+            var tmp = {} as Dictionary;
+
+            var dt = entry.get("dt");
+            if (dt != null) { tmp["forecastTime"] = dt as Number; }
+
+            var weather = entry.get("weather") as Array?;
+            if (weather != null && weather.size() > 0) {
+                var w0 = weather[0] as Dictionary;
+                var id = w0.get("id");
+                if (id != null) { tmp["condition"] = owmCodeToGarmin(id as Number); tmp["owmConditionId"] = id as Number; }
+            }
+
+            var main = entry.get("main") as Dictionary?;
+            if (main != null) {
+                var temp = main.get("temp");
+                if (temp != null) { tmp["temperature"] = Math.round(temp as Float).toNumber(); }
+            }
+
+            var wind = entry.get("wind") as Dictionary?;
+            if (wind != null) {
+                var speed = wind.get("speed");
+                if (speed != null) { tmp["windSpeed"] = (speed as Float).toFloat(); }
+                var deg = wind.get("deg");
+                if (deg != null) { tmp["windBearing"] = deg as Number; }
+                var gust = wind.get("gust");
+                if (gust != null) { tmp["windGust"] = (gust as Float).toFloat(); }
+            }
+
+            var pop = entry.get("pop");
+            if (pop != null) { tmp["precipitationChance"] = Math.round((pop as Float) * 100).toNumber(); }
+
+            var rain = entry.get("rain") as Dictionary?;
+            var snow = entry.get("snow") as Dictionary?;
+            var precipMm = 0.0f;
+            if (rain != null) {
+                var r3h = rain.get("3h");
+                if (r3h != null) { precipMm += (r3h as Float).toFloat(); }
+            }
+            if (snow != null) {
+                var s3h = snow.get("3h");
+                if (s3h != null) { precipMm += (s3h as Float).toFloat(); }
+            }
+            if (precipMm > 0.0f) { tmp["precipitationAmount"] = precipMm; }
+
+            hf_data.add(tmp);
+        }
+
+        Application.Storage.setValue("hourly_forecast", hf_data);
+
+        // Aggregate daily high/low across the first 8 forecast periods (24h),
+        // and feed all entries into RainForecast when enabled.
+        var dailyHigh = null as Number?;
+        var dailyLow  = null as Number?;
+        var rf = RainForecast.isEnabled() ? new RainForecast() : null;
+        var rfDecided = false;
+        for (var i = 0; i < size; i++) {
+            var entry = list[i] as Dictionary;
+            if (i < 8) {
+                var fMain = entry.get("main") as Dictionary?;
+                if (fMain != null) {
+                    var tMax = fMain.get("temp_max");
+                    var tMin = fMain.get("temp_min");
+                    if (tMax != null) {
+                        var v = Math.round(tMax as Float).toNumber();
+                        if (dailyHigh == null || v > (dailyHigh as Number)) { dailyHigh = v; }
+                    }
+                    if (tMin != null) {
+                        var v = Math.round(tMin as Float).toNumber();
+                        if (dailyLow == null || v < (dailyLow as Number)) { dailyLow = v; }
+                    }
+                }
+            }
+            if (rf != null && !rfDecided) {
+                var dt = entry.get("dt");
+                var pop = entry.get("pop");
+                if (dt != null && pop != null) {
+                    rfDecided = (rf as RainForecast).feed(dt as Number, Math.round((pop as Float) * 100).toNumber());
+                }
+            }
+            if (i >= 7 && (rf == null || rfDecided)) {
+                break;
+            }
+        }
+        if (rf != null) {
+            var rfRes = (rf as RainForecast).result();
+            if (rfRes != null) {
+                Application.Storage.setValue("rain_forecast", rfRes);
+            }
+        }
+        if (dailyHigh != null) { Application.Storage.setValue("owm_forecast_high", dailyHigh); }
+        if (dailyLow  != null) { Application.Storage.setValue("owm_forecast_low",  dailyLow); }
+
+        var firstPop = (hf_data.size() > 0) ? hf_data[0].get("precipitationChance") : null;
+        var cc = Application.Storage.getValue("current_conditions") as Dictionary?;
+        if (cc != null) {
+            if (firstPop  != null) { cc["precipitationChance"] = firstPop; }
+            if (dailyHigh != null) { cc["highTemperature"] = dailyHigh as Number; }
+            if (dailyLow  != null) { cc["lowTemperature"]  = dailyLow  as Number; }
+            Application.Storage.setValue("current_conditions", cc);
+        }
+        Application.Storage.deleteValue("wx_error");
         if (RainForecast.isSmartTomorrowEnabled()) {
             var tomorrow = RainForecast.tomorrowFromEntries(hf_data,
                 Time.now().value(), System.getClockTime().timeZoneOffset);
