@@ -442,30 +442,23 @@ class DataHelper {
         return val;
     }
 
-    // Next calendar event time plus a manual title (field type 78).
-    // Garmin's calendar complication value is the event time string only;
-    // it does not expose the event title, so the title comes from the
-    // nextEventTitle setting until a companion feed exists.
+    // Calendar complication longLabel, used as event title after value.
+    function getCalendarLongLabel() as String {
+        try {
+            var c = Complications.getComplication(new Complications.Id(Complications.COMPLICATION_TYPE_CALENDAR_EVENTS));
+            if (c != null && c.longLabel != null) { return c.longLabel as String; }
+        } catch(e) {}
+        return "";
+    }
+
+    // Next calendar event: value time plus longLabel title (field 78).
+    // Manual nextEventTitle setting overrides longLabel when set.
     function getCalendarEventTitleVal(width as Number) as String {
         var title = Application.Properties.getValue("nextEventTitle") as String?;
         var maxChars = (width >= 10) ? 15 : width;
-        if (title != null && (title as String).length() > 0) {
-            return formatCalendarEventTitle(getCalendarEventVal(10), title as String, maxChars);
-        }
-        // Diagnostic: dump every metadata field Garmin publishes for the
-        // calendar complication, longLabel|shortLabel|unit, to test on
-        // device whether title hides in a label field.
-        try {
-            var c = Complications.getComplication(new Complications.Id(Complications.COMPLICATION_TYPE_CALENDAR_EVENTS));
-            if (c != null) {
-                var l = (c.longLabel != null) ? (c.longLabel as String) : "-";
-                var sh = (c.shortLabel != null) ? (c.shortLabel as String) : "-";
-                var u = (c.unit != null) ? c.unit.toString() : "-";
-                var dump = l + "|" + sh + "|" + u;
-                return (dump.length() > 17) ? dump.substring(0, 17) : dump;
-            }
-        } catch(e) {}
-        return getCalendarEventVal(10);
+        var useTitle = (title != null && (title as String).length() > 0)
+            ? title as String : getCalendarLongLabel();
+        return formatCalendarEventTitle(getCalendarEventVal(10), useTitle, maxChars);
     }
 
     static function formatCalendarEventTitle(timeStr as String, title as String, maxChars as Number) as String {

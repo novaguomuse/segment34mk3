@@ -251,6 +251,16 @@ class ValueResolver {
             // Manual start time, so title and time always describe the same event.
             eventLine = DataHelper.formatCalendarEventTitle(
                 (startStr as String).substring(11, 16), title as String, 15);
+        } else {
+            // Garmin calendar complication: value time plus longLabel title.
+            // No event date published, so a present value is shown as the
+            // next event; tomorrow weather only when no value.
+            var calTime = _dataHelper.getCalendarEventVal(10);
+            if (!calTime.equals("--:--")) {
+                eventLine = DataHelper.formatCalendarEventTitle(
+                    calTime, _dataHelper.getCalendarLongLabel(), 15);
+                eventStart = _nowMoment.value();
+            }
         }
         return DataHelper.formatSmartContextLine(
             eventLine, eventStart, _nowMoment.value(),
