@@ -32,7 +32,16 @@ MFA_URL = (
 )
 EXCHANGE_URL = "https://services.garmin.com/api/oauth/token"
 SERVICE_URL = "https://sso.garmin.com/sso/embed"
-TICKET_RE = re.compile(r"ticket=([A-Za-z0-9._-]+)")
+TICKET_RE = re.compile(
+    r"(?:ticket=|Service Ticket:?\s*)([A-Za-z0-9._-]+)"
+    r"|(ST-[A-Za-z0-9._-]+)")
+
+
+def find_ticket(html):
+    match = TICKET_RE.search(html)
+    if not match:
+        return None
+    return match.group(1) or match.group(2)
 STATUS_RE = re.compile(r'var\s+status\s*=\s*"(.+?)"')
 TITLE_RE = re.compile(r"<title>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 
@@ -173,9 +182,9 @@ def main():
     data["password"] = password
 
     status, html = session.request(LOGIN_URL, data)
-    ticket = TICKET_RE.search(html)
+    ticket = find_ticket(html)
     if ticket:
-        store_token(exchange_ticket(session, ticket.group(1)))
+        store_token(exchange_ticket(session, ticket))
         return
 
     title = page_title(html)
@@ -211,7 +220,7 @@ def main():
           f"{urllib.parse.urlparse(url).path}, fields: {sorted(data)}",
           flush=True)
     status, html = session.request(url, data)
-    ticket = TICKET_RE.search(html)
+    ticket = find_ticket(html)
     if not ticket:
         status_match = STATUS_RE.search(html)
         print(f"MFA response: HTTP {status}, title: {page_title(html)!r}, "
@@ -227,7 +236,7 @@ def main():
             LOGIN_URL,
         ):
             status, html = session.request(retry_url)
-            ticket = TICKET_RE.search(html)
+            ticket = find_ticket(html)
             print(f"Ticket retry {urllib.parse.urlparse(retry_url).path}: "
                   f"HTTP {status}, title: {page_title(html)!r}, "
                   f"ticket found: {bool(ticket)}", flush=True)
@@ -235,7 +244,7 @@ def main():
                 break
     if not ticket:
         raise SystemExit("MFA submit produced no service ticket")
-    store_token(exchange_ticket(session, ticket.group(1)))
+    store_token(exchange_ticket(session, ticket))
 
 
 if __name__ == "__main__":
