@@ -26,6 +26,7 @@ function testSettingsChangeKeepsCachedForecast(logger as Test.Logger) as Boolean
         && Application.Storage.getValue("owm_forecast_high") == 18
         && Application.Storage.getValue("owm_forecast_low") == 9
         && Application.Storage.getValue("wx_last_update") == null;
+    var keys = [ "current_conditions", "rain_forecast",
         "owm_forecast_high", "owm_forecast_low", "wx_last_update", "wx_error" ];
     for (var i = 0; i < keys.size(); i++) { Application.Storage.deleteValue(keys[i]); }
     Background.deleteTemporalEvent();
