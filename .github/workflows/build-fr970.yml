@@ -68,7 +68,7 @@ jobs:
           test -f "$SDK/bin/monkeybrains.jar"
           test -n "$CIQ_SIGNING_KEY_B64"
           printf %s "$CIQ_SIGNING_KEY_B64" | base64 -d > /tmp/developer_key.der
-sed -i 's/>Segment34 Mk3</>Segment34 MkIII Personal Beta</g' resources*/strings/strings.xml
+          sed -i 's/>Segment34 Mk3</>Segment34 MkIII Personal Beta</g' resources*/strings/strings.xml
           sed -i 's|<property id="colorTheme" type="number">8</property>|<property id="colorTheme" type="number">31</property>|' resources/settings/properties.xml
           sed -i 's|<property id="nightColorTheme" type="number">-1</property>|<property id="nightColorTheme" type="number">30</property>|' resources/settings/properties.xml
           sed -i 's|<property id="nightThemeActivation" type="number">0</property>|<property id="nightThemeActivation" type="number">2</property>|' resources/settings/properties.xml
