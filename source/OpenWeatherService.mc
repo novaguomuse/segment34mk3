@@ -16,6 +16,11 @@ class OpenWeatherService {
     hidden var _forecastCnt as Number = 8;
     hidden var _fallbackTried as Boolean = false;
     hidden var _forecastDue as Boolean = true;
+    hidden var _oneCallEntries as Array<Dictionary> = [] as Array<Dictionary>;
+    hidden var _oneCallStart as Number = 0;
+    hidden var _oneCallNeeded as Number = 0;
+    hidden var _oneCallPage as Number = 0;
+    hidden var _oneCallLastT as Number = 0;
 
     function initialize() {}
 
@@ -44,6 +49,134 @@ class OpenWeatherService {
     }
 
     hidden function fetchForecast() as Void {
+        // One Call hourly first, 10 records/page (est. about 4.0KB/page)
+        // to stay near proven 4.1KB payload. Any failure/cap falls back
+        // to existing dynamic 3h forecast below.
+        _oneCallEntries = [] as Array<Dictionary>;
+        _oneCallPage = 0;
+        _oneCallLastT = 0;
+        var now = Time.now().value();
+        _oneCallStart = (now / 3600) * 3600;
+        var sched = FetchPolicy.currentSchedule();
+        _oneCallNeeded = (sched == null) ? 24 : FetchPolicy.hourlySlotCount(
+            now, System.getClockTime().timeZoneOffset,
+            sched[0] as Number, sched[1] as Number);
+        fetchOneCallPage();
+    }
+
+    hidden function reserveOneCall() as Boolean {
+        var day = Application.Storage.getValue("onecall_day") as Number?;
+        var count = Application.Storage.getValue("onecall_count") as Number?;
+        var d = FetchPolicy.oneCallDecision(
+            day == null ? 0 : (day as Number),
+            count == null ? 0 : (count as Number), Time.now().value());
+        Application.Storage.setValue("onecall_day", d[1] as Number);
+        Application.Storage.setValue("onecall_count", d[2] as Number);
+        return d[0] as Boolean;
+    }
+
+    hidden function fetchOneCallPage() as Void {
+        if (!reserveOneCall()) { fetchLegacyForecast(); return; }
+        var remaining = _oneCallNeeded - _oneCallEntries.size();
+        var cnt = remaining < 10 ? remaining : 10;
+        if (cnt <= 0) { finishOneCall(); return; }
+        Communications.makeWebRequest(
+            "https://api.openweathermap.org/data/4.0/onecall/timeline/1h",
+            { "lat" => _lat, "lon" => _lon, "appid" => _apiKey,
+              "units" => "metric", "start" => _oneCallStart + _oneCallPage * 36000,
+              "cnt" => cnt },
+            { :method => Communications.HTTP_REQUEST_METHOD_GET,
+              :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON },
+            method(:onOneCallResponse)
+        );
+    }
+
+    function onOneCallResponse(responseCode as Number, data as Dictionary?) as Void {
+        if (responseCode != 200 || data == null) { fetchLegacyForecast(); return; }
+        var list = data.get("data") as Array?;
+        if (list == null || list.size() == 0) { fetchLegacyForecast(); return; }
+        for (var i = 0; i < list.size(); i++) {
+            var e = list[i] as Dictionary;
+            var dt = e.get("dt");
+            if (dt == null || (dt as Number) <= _oneCallLastT) { continue; }
+            _oneCallLastT = dt as Number;
+            var tmp = {} as Dictionary;
+            tmp["forecastTime"] = dt as Number;
+            var weather = e.get("weather") as Array?;
+            if (weather != null && weather.size() > 0) {
+                var id = (weather[0] as Dictionary).get("id");
+                if (id != null) { tmp["condition"] = owmCodeToGarmin(id as Number); tmp["owmConditionId"] = id as Number; }
+            }
+            if (e.get("temp") != null) { tmp["temperature"] = Math.round(e.get("temp") as Float).toNumber(); }
+            if (e.get("wind_speed") != null) { tmp["windSpeed"] = (e.get("wind_speed") as Float).toFloat(); }
+            if (e.get("wind_deg") != null) { tmp["windBearing"] = e.get("wind_deg") as Number; }
+            if (e.get("wind_gust") != null) { tmp["windGust"] = (e.get("wind_gust") as Float).toFloat(); }
+            if (e.get("pop") != null) { tmp["precipitationChance"] = Math.round((e.get("pop") as Float) * 100).toNumber(); }
+            if (e.get("uvi") != null) { tmp["uvIndex"] = e.get("uvi"); }
+            _oneCallEntries.add(tmp);
+            if (_oneCallEntries.size() >= _oneCallNeeded) { break; }
+        }
+        _oneCallPage++;
+        if (_oneCallEntries.size() >= _oneCallNeeded) { finishOneCall(); return; }
+        if (_oneCallPage >= 4) { fetchLegacyForecast(); return; }
+        fetchOneCallPage();
+    }
+
+    hidden function finishOneCall() as Void {
+        if (_oneCallEntries.size() < _oneCallNeeded) { fetchLegacyForecast(); return; }
+        var hf = [] as Array<Dictionary>;
+        var high = null as Number?; var low = null as Number?;
+        for (var i = 0; i < _oneCallEntries.size(); i++) {
+            if (i < 8) { hf.add(_oneCallEntries[i]); }
+            if (i < 24 && _oneCallEntries[i].get("temperature") != null) {
+                var t = _oneCallEntries[i].get("temperature") as Number;
+                if (high == null || t > (high as Number)) { high = t; }
+                if (low == null || t < (low as Number)) { low = t; }
+            }
+        }
+        Application.Storage.setValue("hourly_forecast", hf);
+        if (high != null) { Application.Storage.setValue("owm_forecast_high", high); }
+        if (low != null) { Application.Storage.setValue("owm_forecast_low", low); }
+        var schedule = FetchPolicy.currentSchedule();
+        var todayEnd = 0;
+        if (schedule != null) {
+            todayEnd = FetchPolicy.todaySleepStart(Time.now().value(),
+                System.getClockTime().timeZoneOffset, schedule[0] as Number);
+        }
+        if (RainForecast.isEnabled()) {
+            var rf = new RainForecast(); var decided = false;
+            for (var i = 0; i < _oneCallEntries.size() && !decided; i++) {
+                var t = _oneCallEntries[i].get("forecastTime") as Number;
+                var pop = _oneCallEntries[i].get("precipitationChance");
+                if (pop != null && (todayEnd == 0 || t < todayEnd)) {
+                    decided = rf.feed(t, pop as Number);
+                } else if (todayEnd != 0 && t >= todayEnd) { decided = true; }
+            }
+            var res = rf.resultWithSlot(3600);
+            if (res != null) { Application.Storage.setValue("rain_forecast", res); }
+        }
+        if (RainForecast.isSmartTomorrowEnabled()) {
+            var now = Time.now().value(); var tz = System.getClockTime().timeZoneOffset;
+            var tomorrow = (schedule == null)
+                ? RainForecast.tomorrowFromEntries(_oneCallEntries, now, tz)
+                : RainForecast.tomorrowFromEntriesInWindow(_oneCallEntries,
+                    RainForecast.tomorrowWindowForSchedule(now, tz,
+                        schedule[0] as Number, schedule[1] as Number));
+            if (tomorrow != null) { Application.Storage.setValue("tomorrow_weather", tomorrow); }
+        }
+        var cc = Application.Storage.getValue("current_conditions") as Dictionary?;
+        if (cc != null && hf.size() > 0) {
+            if (hf[0].get("precipitationChance") != null) { cc["precipitationChance"] = hf[0].get("precipitationChance"); }
+            if (high != null) { cc["highTemperature"] = high; }
+            if (low != null) { cc["lowTemperature"] = low; }
+            Application.Storage.setValue("current_conditions", cc);
+        }
+        Application.Storage.deleteValue("wx_error");
+        Application.Storage.setValue("owm_forecast_last_update", Time.now().value());
+        scheduleNext(true);
+    }
+
+    hidden function fetchLegacyForecast() as Void {
         _fallbackTried = false;
         var cnt = 8;
         var schedule = FetchPolicy.currentSchedule();

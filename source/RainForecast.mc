@@ -29,13 +29,15 @@ class RainForecast {
         return false;
     }
 
+    function result() as Array? { return resultWithSlot(10800); }
+
     // [kind, at, chance]; kind 2/3 if never decided
-    function result() as Array? {
+    function resultWithSlot(slotSec as Number) as Array? {
         if (_result != null) { return _result; }
         if (_startWet == null) { return null; }
         // _lastT is the start of the last 3h slot fed; coverage runs to
         // its end, so an undecided 8-entry (24h) forecast reports 1D+.
-        return [(_startWet as Boolean) ? 3 : 2, _lastT + 10800, 0];
+        return [(_startWet as Boolean) ? 3 : 2, _lastT + slotSec, 0];
     }
 
     // Smart context line (field type 79) needs tomorrow daytime weather.

@@ -146,6 +146,33 @@ class FetchPolicy {
         return false;
     }
 
+    // One Call code cap: 500/day UTC, half account cap 1000.
+    // [allowed, dayToStore, countToStore]; increment before request.
+    // Clock backwards keeps stored day/count, never resets early.
+    static function oneCallDecision(storedDay as Number,
+            storedCount as Number, now as Number) as Array {
+        var day = now / 86400;
+        if (storedDay < day) { return [true, day, 1]; }
+        if (storedCount >= 500) { return [false, storedDay, storedCount]; }
+        return [true, storedDay, storedCount + 1];
+    }
+
+    // Hourly slots now through tomorrow sleep, cap 40.
+    static function hourlySlotCount(now as Number, tzOffsetSec as Number,
+            sleepSec as Number, wakeSec as Number) as Number {
+        if (sleepSec < 0 || wakeSec < 0 || sleepSec == wakeSec) { return 24; }
+        var horizon = tomorrowSleepStart(now, tzOffsetSec, sleepSec) - now;
+        if (horizon <= 0) { return 24; }
+        var slots = (horizon + 3599) / 3600;
+        if (slots > 40) { slots = 40; }
+        return slots;
+    }
+
+    // Estimate only: about 380B/hourly record + 200B envelope.
+    static function estimatedOneCallBytes(cnt as Number) as Number {
+        return 200 + 380 * cnt;
+    }
+
     // Forecast 3h slots only hourly: max(configured, 3600), unless
     // effective interval (clear / low battery) is longer.
     static function forecastInterval(configured as Number,

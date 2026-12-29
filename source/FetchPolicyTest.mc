@@ -118,3 +118,48 @@ function testForecastDueBoundaries(logger as Test.Logger) as Boolean {
         && !FetchPolicy.forecastDue(last + 900, last, 3600)
         && FetchPolicy.forecastDue(last - 1, last, 3600);
 }
+
+(:test)
+function testOneCallCap500(logger as Test.Logger) as Boolean {
+    var day = 20000; var now = day * 86400 + 3600;
+    var a = FetchPolicy.oneCallDecision(day, 499, now);
+    var b = FetchPolicy.oneCallDecision(day, 500, now);
+    var c = FetchPolicy.oneCallDecision(day, 500, now + 86400);
+    var back = FetchPolicy.oneCallDecision(day, 500, now - 86400);
+    var fresh = FetchPolicy.oneCallDecision(0, 0, now);
+    return a[0] == true && a[2] == 500
+        && b[0] == false && b[2] == 500
+        && c[0] == true && c[1] == day + 1 && c[2] == 1
+        && back[0] == false && back[1] == day && back[2] == 500
+        && fresh[0] == true && fresh[2] == 1;
+}
+
+(:test)
+function testHourlySlotCountAndEstimate(logger as Test.Logger) as Boolean {
+    var midnight = 1798617600; var tz = -8 * 3600;
+    return FetchPolicy.hourlySlotCount(midnight + 15 * 3600, tz, 22 * 3600, 7 * 3600) == 31
+        && FetchPolicy.hourlySlotCount(midnight + 6 * 3600, tz, 22 * 3600, 7 * 3600) == 40
+        && FetchPolicy.hourlySlotCount(midnight, tz, -1, 7 * 3600) == 24
+        && FetchPolicy.estimatedOneCallBytes(10) == 4000
+        && FetchPolicy.estimatedOneCallBytes(20) == 7800;
+}
+
+(:test)
+function testHourlyTomorrowAndTransition(logger as Test.Logger) as Boolean {
+    var midnight = 1798617600;
+    var entries = [] as Array;
+    for (var i = 0; i < 16; i++) {
+        entries.add({"forecastTime" => midnight + (30 + i) * 3600,
+            "precipitationChance" => (i == 2 || i == 3) ? 80 : 10,
+            "condition" => 3});
+    }
+    var tomorrow = RainForecast.tomorrowFromEntriesInWindow(entries,
+        RainForecast.tomorrowWindowForSchedule(midnight + 15 * 3600,
+            -8 * 3600, 22 * 3600, 7 * 3600));
+    var rf = new RainForecast();
+    rf.feed(midnight, 10); rf.feed(midnight + 3600, 80);
+    var res = rf.resultWithSlot(3600);
+    return tomorrow != null && (tomorrow as Array)[4] == midnight + 32 * 3600
+        && (tomorrow as Array)[6] == midnight + 34 * 3600
+        && res != null && (res as Array)[1] == midnight + 3600;
+}
