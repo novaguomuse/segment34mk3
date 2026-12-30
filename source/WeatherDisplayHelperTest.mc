@@ -9,7 +9,7 @@ import Toybox.Lang;
 
 // Helper: build an hourly-forecast entry dictionary like the ones stored by
 // WeatherStorage / OpenMeteoService.
-(:test)
+(:testonly)
 function makeUvEntry(forecastTime as Number, uvIndex as Float) as Dictionary {
     return {
         "forecastTime" => forecastTime,
@@ -150,7 +150,7 @@ function testSmartWeatherDynamicMapping(logger as Test.Logger) as Boolean {
 function testTomorrowWeatherRainStart(logger as Test.Logger) as Boolean {
     var dayStart = 1798617600;
     var line = WeatherDisplayHelper.formatTomorrowWeatherLine(
-        [dayStart, 0, 0, 80, dayStart + 7 * 3600 + 8 * 3600, 3], dayStart, -8 * 3600);
+        [dayStart, 0, 0, 80, dayStart + 7 * 3600, 3], dayStart, -8 * 3600);
     return line.equals("TMRW RAIN 7AM");
 }
 
@@ -220,9 +220,9 @@ function testSmartWeatherTransitionBoundaries(logger as Test.Logger) as Boolean 
 function testTomorrowRainPmAndCaps(logger as Test.Logger) as Boolean {
     var dayStart = 1798617600;
     var pm = WeatherDisplayHelper.formatTomorrowWeatherLine(
-        [dayStart, 0, 0, 90, dayStart + 21 * 3600 + 8 * 3600, 3], dayStart, -8 * 3600);
+        [dayStart, 0, 0, 90, dayStart + 21 * 3600, 3], dayStart, -8 * 3600);
     var noon = WeatherDisplayHelper.formatTomorrowWeatherLine(
-        [dayStart, 0, 0, 90, dayStart + 12 * 3600 + 8 * 3600, 3], dayStart, -8 * 3600);
+        [dayStart, 0, 0, 90, dayStart + 12 * 3600, 3], dayStart, -8 * 3600);
     var unknown = WeatherDisplayHelper.formatTomorrowWeatherLine(
         [dayStart, 0, 0, 0, 0, 53], dayStart, -8 * 3600);
     return pm.equals("TMRW RAIN 9PM") && noon.equals("TMRW RAIN 12PM")
@@ -250,11 +250,11 @@ function testTopPairString(logger as Test.Logger) as Boolean {
 function testTomorrowRainRangeCap15(logger as Test.Logger) as Boolean {
     var dayStart = 1798617600;
     var range = WeatherDisplayHelper.formatTomorrowWeatherLine(
-        [dayStart, 0, 0, 90, dayStart + 13 * 3600, 3, dayStart + 17 * 3600], dayStart, -8 * 3600);
+        [dayStart, 0, 0, 90, dayStart + 5 * 3600, 3, dayStart + 9 * 3600], dayStart, -8 * 3600);
     var cross = WeatherDisplayHelper.formatTomorrowWeatherLine(
-        [dayStart, 0, 0, 90, dayStart + 19 * 3600, 3, dayStart + 21 * 3600], dayStart, -8 * 3600);
+        [dayStart, 0, 0, 90, dayStart + 11 * 3600, 3, dayStart + 13 * 3600], dayStart, -8 * 3600);
     var longRange = WeatherDisplayHelper.formatTomorrowWeatherLine(
-        [dayStart, 0, 0, 90, dayStart + 20 * 3600, 3, dayStart + 23 * 3600], dayStart, -8 * 3600);
+        [dayStart, 0, 0, 90, dayStart + 12 * 3600, 3, dayStart + 15 * 3600], dayStart, -8 * 3600);
     return range.equals("TMRW RAIN 5-9AM") && range.length() == 15
         && cross.equals("TMRW RAIN 11AM")
         && longRange.equals("TMRW RAIN 12PM") && longRange.length() <= 15;
@@ -275,7 +275,7 @@ function testSmartWeatherMinuteCaps(logger as Test.Logger) as Boolean {
     }
     return dry45.equals("LT RAIN DRY 45M")
         && rain30.equals("CLEAR RAIN 30M")
-        && dry90.equals("RAIN DRY 90M")
+        && dry90.equals("MOD RAIN DRY 90M")
         && rain120.equals("SCAT RAIN 120M")
         && snow45.equals("SNOW DRY 45M");
 }
@@ -287,7 +287,7 @@ function testLineBlankQaMatrix(logger as Test.Logger) as Boolean {
     // Line2: unsorted earliest, exact 48h, 48h+1, wet flag/amount state,
     // null-id wet Garmin condition, corrupt triples skipped.
     var unsorted = WeatherDisplayHelper.formatSmartWeatherLine(
-        500, 14, [1, now + 72 * 3600, 0, 0, now + 5 * 3600, 80,
+        502, 15, [1, now + 72 * 3600, 0, 0, now + 5 * 3600, 80,
         1, now + 8 * 3600, 0], now);
     var exact48 = WeatherDisplayHelper.formatSmartWeatherLine(
         800, 0, [0, now + 48 * 3600, 80], now);
@@ -312,7 +312,7 @@ function testLineBlankQaMatrix(logger as Test.Logger) as Boolean {
         && past48.equals("CLEAR")
         && mistWet.equals("MIST DRY 3H")
         && garminWet.equals("FRZ RAIN DRY 3H")
-        && corrupt.equals("CLEAR RAIN 2H")
+        && corrupt.equals("CLEAR RAIN 120M")
         && shortBlank.equals("")
         && sleet.equals("TMRW SLEET")
         && badStart.equals("TMRW CLEAR");

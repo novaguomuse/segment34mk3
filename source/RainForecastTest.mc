@@ -43,7 +43,8 @@ function testRainForecastAllDry(logger as Test.Logger) as Boolean {
     rf.feed(t0 + 86400 * 3, 49);
     var res = rf.result();
     if (res == null || res.size() != 3) { return false; }
-    return (res[0] == 2) && (res[1] == t0 + 86400 * 3);
+    // Undecided horizon ends at the end of the last 3h slot fed.
+    return (res[0] == 2) && (res[1] == t0 + 86400 * 3 + 10800);
 }
 
 (:test)
@@ -55,7 +56,8 @@ function testRainForecastAllWet(logger as Test.Logger) as Boolean {
     rf.feed(t0 + 86400 * 3, 100);
     var res = rf.result();
     if (res == null || res.size() != 3) { return false; }
-    return (res[0] == 3) && (res[1] == t0 + 86400 * 3);
+    // Undecided horizon ends at the end of the last 3h slot fed.
+    return (res[0] == 3) && (res[1] == t0 + 86400 * 3 + 10800);
 }
 
 (:test)

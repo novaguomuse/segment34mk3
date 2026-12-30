@@ -329,11 +329,8 @@ class WeatherDisplayHelper {
     }
 
     static function isWetConditionIndex(idx as Number) as Boolean {
-        return idx == 3 || idx == 4 || idx == 6 || idx == 7 || idx == 10
-            || idx == 11 || idx == 12 || idx == 14 || idx == 15 || idx == 16
-            || idx == 17 || idx == 18 || idx == 19 || idx == 21 || idx == 24
-            || idx == 25 || idx == 26 || idx == 31 || idx == 34 || idx == 48
-            || idx == 49 || idx == 50 || idx == 51;
+        if (idx < 0 || idx > 51) { return false; }
+        return ((4222144098589912l >> idx) & 1l) == 1l;
     }
 
     static function formatSmartWeatherLine(
@@ -427,36 +424,36 @@ class WeatherDisplayHelper {
             if (id == 803) { return shortForm ? "BRKN CLD" : "BROKEN CLOUDS"; }
             if (id == 804) { return shortForm ? "OVERCAST" : "OVERCAST CLOUDS"; }
         }
-        var longNames = [
-            "CLEAR", "PARTLY CLOUDY", "MOSTLY CLOUDY", "RAIN", "SNOW", "WINDY",
-            "THUNDERSTORMS", "WINTRY MIX", "FOG", "HAZY", "HAIL", "SHOWERS",
-            "THUNDERSTORMS", "UNKNOWN", "LIGHT RAIN", "HEAVY RAIN", "LIGHT SNOW",
-            "HEAVY SNOW", "RAIN SNOW", "RAIN SNOW", "OVERCAST CLOUDS", "RAIN SNOW",
-            "PARTLY CLEAR", "MOSTLY CLEAR", "LIGHT SHOWERS", "SHOWERS",
-            "HEAVY SHOWERS", "CHANCE SHOWERS", "CHANCE THUNDER", "MIST",
-            "DUST", "DRIZZLE", "TORNADO", "SMOKE", "ICE", "SAND", "SQUALL",
-            "SANDSTORM", "VOLCANIC ASH", "HAZE", "FAIR", "HURRICANE",
-            "TROPICAL STORM", "CHANCE SNOW", "CHANCE RAIN SNOW",
-            "CLOUDY RAIN", "CLOUDY SNOW", "CLOUDY RAIN SNOW", "FLURRIES",
-            "FREEZING RAIN", "SLEET", "ICE SNOW", "THIN CLOUDS", "UNKNOWN"
-        ];
-        var shortNames = [
+        if (condIdx >= 24) {
+            // Rare indices: compact mapping, no big arrays (OOM guard).
+            if (condIdx <= 27) { return "SHOWERS"; }
+            if (condIdx == 28) { return shortForm ? "CH THUNDER" : "CHANCE THUNDER"; }
+            if (condIdx == 29) { return "MIST"; }
+            if (condIdx == 31) { return "DRIZZLE"; }
+            if (condIdx == 34) { return "ICE"; }
+            if (condIdx == 39) { return "HAZE"; }
+            if (condIdx == 48) { return "FLURRIES"; }
+            if (condIdx == 49) { return shortForm ? "FRZ RAIN" : "FREEZING RAIN"; }
+            if (condIdx == 50) { return "SLEET"; }
+            if (condIdx == 51) { return "ICE SNOW"; }
+            if (condIdx == 52) { return shortForm ? "THIN CLDS" : "THIN CLOUDS"; }
+            return "UNKNOWN";
+        }
+        var names = shortForm ? [
             "CLEAR", "PTLY CLDY", "MSTLY CLDY", "RAIN", "SNOW", "WINDY",
             "THUNDER", "WINTRY", "FOG", "HAZY", "HAIL", "SHOWERS",
             "THUNDER", "UNKNOWN", "LT RAIN", "HVY RAIN", "LT SNOW",
             "HVY SNOW", "RAIN SNOW", "RAIN SNOW", "OVERCAST", "RAIN SNOW",
-            "PTLY CLEAR", "MSTLY CLEAR", "LT SHOWERS", "SHOWERS",
-            "HVY SHOWERS", "CH SHOWERS", "CH THUNDER", "MIST", "DUST",
-            "DRIZZLE", "TORNADO", "SMOKE", "ICE", "SAND", "SQUALL",
-            "SANDSTORM", "ASH", "HAZE", "FAIR", "HURRICANE", "TROP STORM",
-            "CH SNOW", "CH RAIN SNOW", "CLDY RAIN", "CLDY SNOW",
-            "CLDY RAIN SNOW", "FLURRIES", "FRZ RAIN", "SLEET", "ICE SNOW",
-            "THIN CLDS", "UNKNOWN"
+            "PTLY CLEAR", "MSTLY CLEAR"
+        ] : [
+            "CLEAR", "PARTLY CLOUDY", "MOSTLY CLOUDY", "RAIN", "SNOW", "WINDY",
+            "THUNDERSTORMS", "WINTRY MIX", "FOG", "HAZY", "HAIL", "SHOWERS",
+            "THUNDERSTORMS", "UNKNOWN", "LIGHT RAIN", "HEAVY RAIN", "LIGHT SNOW",
+            "HEAVY SNOW", "RAIN SNOW", "RAIN SNOW", "OVERCAST CLOUDS", "RAIN SNOW",
+            "PARTLY CLEAR", "MOSTLY CLEAR"
         ];
-        if (condIdx < 0 || condIdx >= longNames.size()) {
-            return shortForm ? "UNKNOWN" : "UNKNOWN";
-        }
-        return shortForm ? shortNames[condIdx] : longNames[condIdx];
+        if (condIdx < 0) { return "UNKNOWN"; }
+        return names[condIdx];
     }
 
     // Smart weather tomorrow (field 79), Line 1 budget 15 chars:

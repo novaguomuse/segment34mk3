@@ -32,12 +32,22 @@ function testFetchPolicySleepResume(logger as Test.Logger) as Boolean {
 (:test)
 function testTomorrowFromOwmEntries(logger as Test.Logger) as Boolean {
     var midnight = 1798617600;
-    var entries = [
+    // Tomorrow window is midnight+29h..+46h (05:00..22:00 local).
+    // Partial coverage (only +30h/+33h) is rejected since v1.0.11;
+    // slots must reach near both window edges.
+    var partial = [
         {"forecastTime" => midnight + 30 * 3600, "precipitationChance" => 80, "condition" => 3},
         {"forecastTime" => midnight + 33 * 3600, "precipitationChance" => 20, "condition" => 20}
     ] as Array;
+    var entries = [] as Array;
+    for (var i = 0; i < partial.size(); i++) { entries.add(partial[i]); }
+    for (var h = 36; h <= 45; h += 3) {
+        entries.add({"forecastTime" => midnight + h * 3600,
+            "precipitationChance" => 10, "condition" => 20});
+    }
     var tomorrow = RainForecast.tomorrowFromEntries(entries, midnight + 12 * 3600, -8 * 3600);
-    return tomorrow != null && (tomorrow as Array)[4] == midnight + 30 * 3600
+    return RainForecast.tomorrowFromEntries(partial, midnight + 12 * 3600, -8 * 3600) == null
+        && tomorrow != null && (tomorrow as Array)[4] == midnight + 30 * 3600
         && (tomorrow as Array)[6] == midnight + 33 * 3600;
 }
 
@@ -238,8 +248,10 @@ function testNearSlotCount(logger as Test.Logger) as Boolean {
 (:test)
 function testTomorrowSnowWetByCondition(logger as Test.Logger) as Boolean {
     var midnight = 1798617600;
+    // Full window coverage (+30h..+45h hourly); partial coverage is
+    // rejected since v1.0.11. Snow-wet first two slots, dry after.
     var entries = [] as Array;
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 16; i++) {
         var e = {} as Dictionary;
         e["forecastTime"] = midnight + (30 + i) * 3600;
         e["precipitationChance"] = i < 2 ? 20 : 10;
@@ -257,7 +269,7 @@ function testTomorrowSnowWetByCondition(logger as Test.Logger) as Boolean {
         && checkCurrentConditionWinsOverHourlySlot();
 }
 
-(:test)
+(:testonly)
 function checkFetchPlanIndependentCurrentForecast() as Boolean {
     var now = 1000000;
     // Configured current 15min due, forecast 1h ago transition 12h: not due.
@@ -279,7 +291,7 @@ function checkFetchPlanIndependentCurrentForecast() as Boolean {
         && hourlyCurrent[0] == false && hourlyCurrent[1] == false;
 }
 
-(:test)
+(:testonly)
 function checkCurrentConditionWinsOverHourlySlot() as Boolean {
     var now = 1798596900;
     var chosenId = WeatherStorage.chooseConditionId(500, 701);

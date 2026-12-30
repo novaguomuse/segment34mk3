@@ -74,15 +74,20 @@ function testOwmCodeSnowShowersAreSnow(logger as Test.Logger) as Boolean {
 
 (:test)
 function testOwmTemperaturesAreRounded(logger as Test.Logger) as Boolean {
-    new OpenWeatherService().onCurrentResponse(200, { "main" => { "temp" => 21.9f } });
-    new OpenWeatherService().onForecastResponse(200, { "list" => [
+    var svc = new OpenWeatherService();
+    // Mark current/forecast not due first: a fresh service defaults
+    // forecast-due, so onCurrentResponse would chain into a live
+    // forecast web request from the unit test.
+    svc.fetchWeather(0.0f, 0.0f, "", false, false, false);
+    svc.onCurrentResponse(200, { "main" => { "temp" => 21.9f } });
+    svc.onForecastResponse(200, { "list" => [
         { "main" => { "temp" => -0.6f, "temp_max" => 23.6f, "temp_min" => -0.6f } }
     ] });
     var cc = Application.Storage.getValue("current_conditions") as Dictionary;
     var hf = Application.Storage.getValue("hourly_forecast") as Array;
     var ok = cc["temperature"] == 22 && cc["highTemperature"] == 24 && cc["lowTemperature"] == -1
         && (hf[0] as Dictionary)["temperature"] == -1;
-    var keys = [ "current_conditions", "hourly_forecast", "owm_forecast_high", "owm_forecast_low", "wx_last_update" ];
+    var keys = [ "current_conditions", "hourly_forecast", "owm_forecast_high", "owm_forecast_low", "wx_last_update", "owm_forecast_last_update" ];
     for (var i = 0; i < keys.size(); i++) { Application.Storage.deleteValue(keys[i]); }
     Background.deleteTemporalEvent();
     return ok;
@@ -258,7 +263,7 @@ function testRefine15TransitionHourOnly(logger as Test.Logger) as Boolean {
         && none[0] == 0 && none[1] == start + 3600;
 }
 
-(:test)
+(:testonly)
 function makeTransitionEntry(t as Number, wet as Number, pop as Number) as Dictionary {
     var e = {} as Dictionary;
     e["forecastTime"] = t; e["wet"] = wet; e["precipitationChance"] = pop;
@@ -289,7 +294,7 @@ function testEveningMistRainTomorrowTransition(logger as Test.Logger) as Boolean
         && checkTransitionNeedsForecastMismatch();
 }
 
-(:test)
+(:testonly)
 function checkWetTonightDryTomorrowBeyondSleep() as Boolean {
     var start = 1798596000;
     var entries = [] as Array;
@@ -302,7 +307,7 @@ function checkWetTonightDryTomorrowBeyondSleep() as Boolean {
         && line.equals("LT RAIN DRY 14H");
 }
 
-(:test)
+(:testonly)
 function checkNearFetchStoredTomorrowAndExisting() as Boolean {
     var now = 1000000;
     var dry = [] as Array;
@@ -328,7 +333,7 @@ function checkNearFetchStoredTomorrowAndExisting() as Boolean {
         && stale != null && stale[1] == now + 13 * 3600;
 }
 
-(:test)
+(:testonly)
 function checkNoTransitionFullHorizon() as Boolean {
     var now = 1000000;
     var entries = [] as Array;
@@ -340,7 +345,7 @@ function checkNoTransitionFullHorizon() as Boolean {
         && WeatherDisplayHelper.formatSmartWeatherLine(701, 8, tr, now).equals("MIST");
 }
 
-(:test)
+(:testonly)
 function checkOneCallCurrentParseLightRain() as Boolean {
     var rec = {} as Dictionary;
     rec["dt"] = 1798596900; rec["temp"] = 12.8f; rec["feels_like"] = 12.0f;
@@ -357,7 +362,7 @@ function checkOneCallCurrentParseLightRain() as Boolean {
         && entries[0]["precipitationAmount"] == 0.75f;
 }
 
-(:test)
+(:testonly)
 function checkHeavyRainDrySuffixDec29Evening() as Boolean {
     // Dec 29 20:20 PST photo: HEAVY RAIN, TMRW RAIN 7AM, suffix
     // missing. Forecast wet 20:00-03:00, dry 04:00-06:00, rain 07:00.
@@ -399,7 +404,7 @@ function checkHeavyRainDrySuffixDec29Evening() as Boolean {
         && WeatherDisplayHelper.formatRainForecast(pastFirst, now).equals("DRY IN 8H");
 }
 
-(:test)
+(:testonly)
 function checkTransitionNeedsForecastMismatch() as Boolean {
     var now = 1798604400;
     var past = [0, now - 1200, 80] as Array;

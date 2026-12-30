@@ -56,7 +56,7 @@ function testReadFillsPrecipChanceFromNearestSlot(logger as Test.Logger) as Bool
 }
 
 (:test)
-function testReadExpiredConditionsUseLatestPastSlot(logger as Test.Logger) as Boolean {
+function testReadExpiredConditionsPreferCurrentOverPastSlot(logger as Test.Logger) as Boolean {
     var now = Time.now().value();
     Application.Storage.setValue("current_conditions", { "timestamp" => now - 7200, "condition" => 40 });
     Application.Storage.setValue("hourly_forecast", [
@@ -65,7 +65,13 @@ function testReadExpiredConditionsUseLatestPastSlot(logger as Test.Logger) as Bo
         { "forecastTime" => now + 3500, "condition" => 3 }
     ]);
     var w = new WeatherStorage().read();
+    // Invariant: condition comes from the current endpoint whenever
+    // available, never a stale hourly slot, even when expired.
+    var currentWins = (w.condition == 40);
+    // Without a current condition, the latest past slot fills in.
+    Application.Storage.setValue("current_conditions", { "timestamp" => now - 7200 });
+    var w2 = new WeatherStorage().read();
     Application.Storage.deleteValue("current_conditions");
     Application.Storage.deleteValue("hourly_forecast");
-    return w.condition == 2;
+    return currentWins && w2.condition == 2;
 }

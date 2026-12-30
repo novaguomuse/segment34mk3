@@ -54,7 +54,9 @@ function testHiddenFieldCodes(logger as Test.Logger) as Boolean {
 (:test)
 function testLocationSignatureChanges(logger as Test.Logger) as Boolean {
     var home = RefreshPolicy.locationSignature(37.66141f, -122.41904f);
-    var same = RefreshPolicy.locationSignature(37.661414f, -122.419041f);
+    // Sub-metre jitter inside the same %.5f bucket. (37.661414f is
+    // 37.6614151 as Float32, which rounds to the next bucket.)
+    var same = RefreshPolicy.locationSignature(37.661408f, -122.419042f);
     var moved = RefreshPolicy.locationSignature(37.67141f, -122.41904f);
     return home.equals(same) && !home.equals(moved);
 }

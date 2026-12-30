@@ -146,3 +146,15 @@ Line2 first-part condition always comes from the One Call current endpoint when 
  Free current/3-hour endpoints are fallback only on One Call failure, unavailable, or code cap.
 
 - Line2 suffix invariant: store transition sequence, not only first transition; suffix must survive first transition passing and match current wet/dry state.
+
+### Mandatory simulator gate (Dec 30, 2026, v1.0.11 OOM crash)
+No beta candidate is ready or uploadable until `tools/simulator_gate.sh`
+passes on the exact candidate: fr970 release+test+beta-IQ build with
+workflow defaults, all simulator unit tests pass (zero fail/error),
+watch face runs 25s in fr970 simulator with no crash/OOM in console.
+Compile success alone is not proof: v1.0.11 compiled, then crashed
+Out Of Memory on device (128KB watchFace limit) and in simulator;
+v1.0.10 unit tests had 10 fails/11 errors because tests were never run.
+Seeded old/corrupt storage and settings-save paths must be covered by
+(:test) cases. Record gate output, artifact SHA256, screenshot path in
+the review before asking upload approval.
