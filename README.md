@@ -31,7 +31,7 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
-### v1.0.12 (pending)
+### v1.0.12
 - Fix v1.0.11 Out Of Memory crash on update: compact condition-name mapping (no 54-entry arrays), bitmask wet-condition check, test helpers excluded from release via testonly annotation.
 - Mandatory simulator gate `tools/simulator_gate.sh`: fr970 build, all unit tests, 25s simulator startup no crash/OOM, peak memory headroom at least 8192 bytes, before any upload.
 - Memory trim, no feature loss: lazy graph renderers, AMOLED palettes in string resource, font dedupe, lazy AOD font/pattern, packed condition tables.
