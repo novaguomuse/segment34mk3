@@ -31,7 +31,7 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
-### v1.0.13 (pending, not uploaded)
+### v1.0.13
 - Provider switch clears cached weather from previous provider, preventing stale UNKNOWN/blank lines after switching to Garmin or back.
 - Gate: all 85 properties roundtrip, provider x Line1/Line2 field combinations, compiled settings schema counts/options.
 
