@@ -360,7 +360,7 @@ class OpenWeatherService {
     // transition beyond near coverage, else use stored tomorrow
     // precipitation start/end. No sleep cutoff.
     static function resolveTransition(entries as Array<Dictionary>, tomorrow as Array?,
-            existing as Array?, now as Number, slotSec as Number) as Array? {
+            existing as Array?, now as Number, slotSec as Number) as Array<Number>? {
         var found = transitionFromEntries(entries, 0);
         if (found != null) { return found; }
         if (entries.size() == 0) { return null; }
@@ -381,10 +381,10 @@ class OpenWeatherService {
             var at2 = (tomorrow[startWet ? 6 : 4] as Number);
             if (at2 > now && at2 > lastT) {
                 var pop = startWet ? 0 : tomorrow[3] as Number;
-                return [wantKind, at2, pop] as Array;
+                return [wantKind, at2, pop] as Array<Number>;
             }
         }
-        return [startWet ? 3 : 2, lastT + slotSec, 0] as Array;
+        return [startWet ? 3 : 2, lastT + slotSec, 0] as Array<Number>;
     }
 
     static function shouldRefine15(transition as Array?, now as Number) as Boolean {

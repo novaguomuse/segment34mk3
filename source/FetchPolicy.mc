@@ -80,15 +80,15 @@ class FetchPolicy {
     // tomorrow_weather instead of refetching its tail hourly.
     static function forecastPlan(now as Number, lastForecast as Number,
             transitionAt as Number, configured as Number,
-            tomorrowFresh as Boolean, force as Boolean) as Array {
-        if (force || lastForecast <= 0) { return [true, true] as Array; }
+            tomorrowFresh as Boolean, force as Boolean) as Array<Boolean> {
+        if (force || lastForecast <= 0) { return [true, true] as Array<Boolean>; }
         var interval = adaptiveForecastInterval(now, transitionAt, configured);
         if (!forecastDue(now, lastForecast, interval)) {
-            return [false, false] as Array;
+            return [false, false] as Array<Boolean>;
         }
         var until = transitionAt > 0 ? transitionAt - now : 0;
         var full = !tomorrowFresh || transitionAt <= 0 || until > 21600;
-        return [true, full] as Array;
+        return [true, full] as Array<Boolean>;
     }
 
 
@@ -119,7 +119,7 @@ class FetchPolicy {
     static function fetchPlan(now as Number, lastCurrent as Number,
             lastForecast as Number, transitionAt as Number,
             configured as Number, currentIntervalSec as Number,
-            tomorrowFresh as Boolean, force as Boolean) as Array {
+            tomorrowFresh as Boolean, force as Boolean) as Array<Boolean> {
         var currentDue = force || lastCurrent <= 0 || now < lastCurrent
             || now - lastCurrent >= currentIntervalSec;
         var fPlan = forecastPlan(now, lastForecast, transitionAt,
