@@ -31,7 +31,7 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
-### v1.0.10 (pending, unreleased)
+### v1.0.10
 - Wake/day-rollover recovery: blank or wrong-day tomorrow line forces full-horizon forecast instead of waiting adaptive cadence; face switch rechecks fetch plan; transition display horizon extended to 48 hours, example `HVY RAIN DRY 34H`; mismatch recovery fetches full horizon.
 - Low-battery hourly current threshold changed from 20% to 10%.
 
