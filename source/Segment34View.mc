@@ -243,23 +243,26 @@ class Segment34View extends WatchUi.WatchFace {
             halfClockWidth = Math.round(clockWidth / 2);
         }
 
-        graphRenderer.configure(
-            graphBarWidth, graphBarSpacing, graphTargetWidth, graphHalfWidth, halfMarginY,
-            fontLabel, labelHeight, propGraphData, propGraphStyle, propGraphXAxisLabels, propGraphYAxisLabels,
-            propFontSize == 1 ? 1 : 0, formatHour(13, propIs24H, propHourFormat) == 13, /* 24h axis */
-            propIsMetricDistance, propPressureUnit
-        );
+        if(propTopPartShows == 2) {
+            graphRenderer.configure(
+                graphBarWidth, graphBarSpacing, graphTargetWidth, graphHalfWidth, halfMarginY,
+                fontLabel, labelHeight, propGraphData, propGraphStyle, propGraphXAxisLabels, propGraphYAxisLabels,
+                propFontSize == 1 ? 1 : 0, formatHour(13, propIs24H, propHourFormat) == 13, /* 24h axis */
+                propIsMetricDistance, propPressureUnit
+            );
+        }
 
         var bottomFieldWidth = bottomDataWidth * 5;
         var bottomGraphTargetWidth = Math.round(bottomFieldWidth / (graphBarWidth + graphBarSpacing));
         var bottomGraphHalfWidth = Math.round(bottomFieldWidth / 2);
-        var bottomGraphDataSource = GraphRenderer.isGraphCode(propBottomFieldShows)
-            ? GraphRenderer.graphCodeToDataSource(propBottomFieldShows) : 0;
-        bottomGraphRenderer.configure(
-            graphBarWidth, graphBarSpacing, bottomGraphTargetWidth, bottomGraphHalfWidth, halfMarginY,
-            fontLabel, labelHeight, bottomGraphDataSource, propBottomGraphStyle, false, false,
-            0, propIs24H, propIsMetricDistance, propPressureUnit
-        );
+        if(GraphRenderer.isGraphCode(propBottomFieldShows)) {
+            bottomGraphRenderer.configure(
+                graphBarWidth, graphBarSpacing, bottomGraphTargetWidth, bottomGraphHalfWidth, halfMarginY,
+                fontLabel, labelHeight, GraphRenderer.graphCodeToDataSource(propBottomFieldShows),
+                propBottomGraphStyle, false, false,
+                0, propIs24H, propIsMetricDistance, propPressureUnit
+            );
+        }
         configureBottomGraphRenderer2(bottomGraphTargetWidth, bottomGraphHalfWidth);
 
         calculateLayout();
@@ -287,8 +290,6 @@ class Segment34View extends WatchUi.WatchFace {
         propBottomGraphStyle = p.getValue("bottomGraphStyle") as Number;
         propGraphXAxisLabels = p.getValue("graphXAxisLabels") as Boolean;
         propGraphYAxisLabels = p.getValue("graphYAxisLabels") as Boolean;
-        graphRenderer.clearCache();
-        bottomGraphRenderer.clearCache();
         propSunriseFieldShows = p.getValue("sunriseFieldShows") as Number;
         propSunsetFieldShows = p.getValue("sunsetFieldShows") as Number;
         propWeatherLine1Shows = p.getValue("weatherLine1Shows") as Number;
@@ -305,6 +306,8 @@ class Segment34View extends WatchUi.WatchFace {
         propFourthValueShows = p.getValue("fourthValueShows") as Number;
         propBottomFieldShows = p.getValue("bottomFieldShows") as Number;
         loadBottomField2Property();
+        if(propTopPartShows == 2) { graphRenderer.clearCache(); }
+        if(GraphRenderer.isGraphCode(propBottomFieldShows)) { bottomGraphRenderer.clearCache(); }
         propLeftBarShows = p.getValue("leftBarShows") as Number;
         propRightBarShows = p.getValue("rightBarShows") as Number;
         propSideBarWidth = p.getValue("sideBarWidth") as Number;
@@ -891,7 +894,7 @@ class Segment34View extends WatchUi.WatchFace {
     }
 
     hidden function updateActiveLabels() as Void {
-        resolver.updateActiveLabels(_activeFieldWidths);
+        resolver.updateActiveLabels(_activeFieldWidths, propTopPartShows != 2);
     }
 
     // === LAYOUT ===
@@ -1024,6 +1027,7 @@ class Segment34View extends WatchUi.WatchFace {
 
     function onSettingsChanged() as Void {
         weatherStorage.invalidate();
+        dataHelper.invalidateMinuteCache();
         reloadSettings();
         lastUpdate = null;
         lastSlowUpdate = null;
@@ -1094,6 +1098,16 @@ class Segment34View extends WatchUi.WatchFace {
 
     // === UPDATE VALUES ===
 
+    hidden function visibleValue(code as Number, width as Number) as String {
+        return RefreshPolicy.isHidden(code, width)
+            ? "" : resolver.getValueByType(code, width);
+    }
+
+    hidden function visibleValueWithUnit(code as Number, width as Number) as String {
+        return RefreshPolicy.isHidden(code, width)
+            ? "" : resolver.getValueByTypeWithUnit(code, width);
+    }
+
     hidden function computeDisplayValues(now as Gregorian.Info, nowMoment as Time.Moment) as Dictionary {
         var values = {} as Dictionary;
         
@@ -1101,8 +1115,8 @@ class Segment34View extends WatchUi.WatchFace {
         resolver.setWeatherData(weatherCondition, cachedTempUnit, nowMoment, now);
         if(isSleeping and canBurnIn and propAodStyle != 2) {
             if(propAodStyle == 1) {
-                values[:dataAODLeft] = resolver.getValueByType(propAodFieldShows, 10);
-                values[:dataAODRight] = resolver.getValueByType(propAodRightFieldShows, 5);
+                values[:dataAODLeft] = visibleValue(propAodFieldShows, 10);
+                values[:dataAODRight] = visibleValue(propAodRightFieldShows, 5);
             }
             return values;
         }
@@ -1135,32 +1149,46 @@ class Segment34View extends WatchUi.WatchFace {
 
         var fieldWidths = _activeFieldWidths;
         if(propTopPartShows != 2) {
-            values[:dataTopLeft] = resolver.getValueByType(propSunriseFieldShows, 5);
-            values[:dataTopRight] = resolver.getValueByType(propSunsetFieldShows, 5);
+            values[:dataTopLeft] = visibleValue(propSunriseFieldShows, 5);
+            values[:dataTopRight] = visibleValue(propSunsetFieldShows, 5);
         }
-        values[:dataAboveLine1] = resolver.getValueByTypeWithUnit(propWeatherLine1Shows, 10);
-        values[:dataAboveLine2] = resolver.getValueByTypeWithUnit(propWeatherLine2Shows, 10);
-        values[:dataBelow] = resolver.getValueByTypeWithUnit(propDateFieldShows, 10);
-        values[:dataNotifications] = resolver.getValueByType(propNotificationCountShows, 2);
-        values[:dataBottomLeft] = resolver.getValueByType(propLeftValueShows, fieldWidths[0]);
-        values[:dataBottomMiddle] = resolver.getValueByType(propMiddleValueShows, fieldWidths[1]);
-        values[:dataBottomRight] = resolver.getValueByType(propRightValueShows, fieldWidths[2]);
-        values[:dataBottomFourth] = resolver.getValueByType(propFourthValueShows, fieldWidths[3]);
+        values[:dataAboveLine1] = visibleValueWithUnit(propWeatherLine1Shows, 10);
+        values[:dataAboveLine2] = visibleValueWithUnit(propWeatherLine2Shows, 10);
+        values[:dataBelow] = visibleValueWithUnit(propDateFieldShows, 10);
+        values[:dataNotifications] = visibleValue(propNotificationCountShows, 2);
+        values[:dataBottomLeft] = visibleValue(propLeftValueShows, fieldWidths[0]);
+        values[:dataBottomMiddle] = visibleValue(propMiddleValueShows, fieldWidths[1]);
+        values[:dataBottomRight] = visibleValue(propRightValueShows, fieldWidths[2]);
+        values[:dataBottomFourth] = visibleValue(propFourthValueShows, fieldWidths[3]);
         if(!GraphRenderer.isGraphCode(propBottomFieldShows)) {
-            values[:dataBottom] = resolver.getValueByType(propBottomFieldShows, 5);
+            values[:dataBottom] = visibleValue(propBottomFieldShows, 5);
         }
         computeBottomField2Values(values, currentMinute);
-        var devSettings = System.getDeviceSettings();
-        values[:dataIcon1] = dataHelper.getIconState(propIcon1, devSettings);
-        values[:dataIcon2] = dataHelper.getIconState(propIcon2, devSettings);
-        values[:dataIcon1Count] = dataHelper.getIconCountOverlay(propIcon1, devSettings);
-        values[:dataIcon2Count] = dataHelper.getIconCountOverlay(propIcon2, devSettings);
-        values[:dataIcon1Color] = dataHelper.getIconColor(propIcon1);
-        values[:dataIcon2Color] = dataHelper.getIconColor(propIcon2);
+        values[:dataIcon1] = "";
+        values[:dataIcon2] = "";
+        values[:dataIcon1Count] = "";
+        values[:dataIcon2Count] = "";
+        values[:dataIcon1Color] = null;
+        values[:dataIcon2Color] = null;
+        if(!RefreshPolicy.isHidden(propIcon1, 1) || !RefreshPolicy.isHidden(propIcon2, 1)) {
+            var devSettings = System.getDeviceSettings();
+            if(!RefreshPolicy.isHidden(propIcon1, 1)) {
+                values[:dataIcon1] = dataHelper.getIconState(propIcon1, devSettings);
+                values[:dataIcon1Count] = dataHelper.getIconCountOverlay(propIcon1, devSettings);
+                values[:dataIcon1Color] = dataHelper.getIconColor(propIcon1);
+            }
+            if(!RefreshPolicy.isHidden(propIcon2, 1)) {
+                values[:dataIcon2] = dataHelper.getIconState(propIcon2, devSettings);
+                values[:dataIcon2Count] = dataHelper.getIconCountOverlay(propIcon2, devSettings);
+                values[:dataIcon2Color] = dataHelper.getIconColor(propIcon2);
+            }
+        }
         values[:dataBattery] = dataHelper.getBattData(propBatteryVariant, screenHeight, propFontSize);
         values[:dataLowBattery] = dataHelper.lastLowBattery;
-        values[:dataLeftBar] = dataHelper.getBarData(propLeftBarShows);
-        values[:dataRightBar] = dataHelper.getBarData(propRightBarShows);
+        values[:dataLeftBar] = RefreshPolicy.isHidden(propLeftBarShows, 1)
+            ? null : dataHelper.getBarData(propLeftBarShows);
+        values[:dataRightBar] = RefreshPolicy.isHidden(propRightBarShows, 1)
+            ? null : dataHelper.getBarData(propRightBarShows);
 
         if(resolver.infoMessage.length() != 0) {
             values[:dataBelow] = resolver.infoMessage;
@@ -1192,6 +1220,7 @@ class Segment34View extends WatchUi.WatchFace {
     }
 
     hidden function getValueForSeconds(now as Gregorian.Info) as String {
+        if(RefreshPolicy.isHidden(propSecondsShows, 5)) { return ""; }
         if(propSecondsShows == -3) {
             // updateSeconds logic
             if(isSleeping and (!propAlwaysShowSeconds or canBurnIn)) {
@@ -1211,7 +1240,7 @@ class Segment34View extends WatchUi.WatchFace {
             values[:dataBottom2Graph2b] = (ds == 10) ? bottomGraphRenderer2.cachedGraphData2 : null;
             values[:dataBottom2] = "";
         } else {
-            values[:dataBottom2] = resolver.getValueByType(propBottomField2Shows, 5);
+            values[:dataBottom2] = visibleValue(propBottomField2Shows, 5);
         }
         if (propBottomFieldShows != -2 and propBottomField2Shows != -2) {
             if(!GraphRenderer.isGraphCode(propBottomFieldShows)) {
@@ -1823,7 +1852,9 @@ class Segment34View extends WatchUi.WatchFace {
             propBottomFieldShows = propBottomField2Shows;
             propBottomField2Shows = -2;
         }
-        bottomGraphRenderer2.clearCache();
+        if(GraphRenderer.isGraphCode(propBottomField2Shows)) {
+            bottomGraphRenderer2.clearCache();
+        }
     }
 
     (:Round)
@@ -1833,11 +1864,11 @@ class Segment34View extends WatchUi.WatchFace {
 
     (:Square)
     hidden function configureBottomGraphRenderer2(targetWidth as Number, halfWidth as Number) as Void {
-        var ds = GraphRenderer.isGraphCode(propBottomField2Shows)
-            ? GraphRenderer.graphCodeToDataSource(propBottomField2Shows) : 0;
+        if(!GraphRenderer.isGraphCode(propBottomField2Shows)) { return; }
         bottomGraphRenderer2.configure(
             graphBarWidth, graphBarSpacing, targetWidth, halfWidth, halfMarginY,
-            fontLabel, labelHeight, ds, propBottomGraphStyle, false, false,
+            fontLabel, labelHeight, GraphRenderer.graphCodeToDataSource(propBottomField2Shows),
+            propBottomGraphStyle, false, false,
             0, propIs24H, propIsMetricDistance, propPressureUnit
         );
     }

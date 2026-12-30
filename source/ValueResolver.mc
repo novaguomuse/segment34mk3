@@ -21,6 +21,14 @@ class ValueResolver {
     hidden var _cachedTempUnit as String = "C";
     (:initialized) hidden var _nowMoment as Time.Moment;
     (:initialized) hidden var _nowInfo as Gregorian.Info;
+    hidden var _hasNow as Boolean = false;
+
+    // Date/sunrise/sunset and related celestial strings, refreshed hourly.
+    // Cleared on settings configure, location change, and local-day change.
+    hidden var _hourlyCache as Dictionary = {} as Dictionary;
+    hidden var _hourlyCacheAt as Number = -1;
+    hidden var _hourlyCacheDay as Number = -1;
+    hidden var _hourlyLocationSignature as String = "";
 
     // Stored props
     hidden var _propIs24H as Boolean = false;
@@ -116,6 +124,12 @@ class ValueResolver {
         _propMiddleValueShows = propMiddleValueShows;
         _propRightValueShows = propRightValueShows;
         _propFourthValueShows = propFourthValueShows;
+        invalidateHourlyCache();
+    }
+
+    function invalidateHourlyCache() as Void {
+        _hourlyCache = {} as Dictionary;
+        _hourlyCacheAt = -1;
     }
 
     // Update weather-related runtime data. Call once at the start of each display cycle.
@@ -124,25 +138,58 @@ class ValueResolver {
         _cachedTempUnit = cachedTempUnit;
         _nowMoment = nowMoment;
         _nowInfo = nowInfo;
+        _hasNow = true;
+
+        var dayKey = nowInfo.year * 10000 + nowInfo.month * 100 + nowInfo.day;
+        if (dayKey != _hourlyCacheDay) {
+            _hourlyCacheDay = dayKey;
+            invalidateHourlyCache();
+        }
+
+        var signature = "";
+        if (weatherCondition != null && weatherCondition.observationLocationPosition != null) {
+            var degrees = weatherCondition.observationLocationPosition.toDegrees();
+            signature = RefreshPolicy.locationSignature(
+                (degrees[0] as Numeric).toFloat(),
+                (degrees[1] as Numeric).toFloat());
+        }
+        if (!signature.equals(_hourlyLocationSignature)) {
+            _hourlyLocationSignature = signature;
+            invalidateHourlyCache();
+        }
     }
 
-    function updateActiveLabels(fieldWidths as Array<Number>) as Void {
-        strLabelTopLeft = getLabelByType(_propSunriseFieldShows, 1);
-        strLabelTopRight = getLabelByType(_propSunsetFieldShows, 1);
+    function updateActiveLabels(fieldWidths as Array<Number>, topVisible as Boolean) as Void {
+        strLabelTopLeft = (!topVisible || RefreshPolicy.isHidden(_propSunriseFieldShows, 1))
+            ? "" : getLabelByType(_propSunriseFieldShows, 1);
+        strLabelTopRight = (!topVisible || RefreshPolicy.isHidden(_propSunsetFieldShows, 1))
+            ? "" : getLabelByType(_propSunsetFieldShows, 1);
         if (_propFontSize == 0) {
-            strLabelBottomLeft = getLabelByType(_propLeftValueShows, fieldWidths[0] - 1);
-            strLabelBottomMiddle = getLabelByType(_propMiddleValueShows, fieldWidths[1] - 1);
-            strLabelBottomRight = getLabelByType(_propRightValueShows, fieldWidths[2] - 1);
-            strLabelBottomFourth = getLabelByType(_propFourthValueShows, fieldWidths[3] - 1);
+            strLabelBottomLeft = RefreshPolicy.isHidden(_propLeftValueShows, fieldWidths[0])
+                ? "" : getLabelByType(_propLeftValueShows, fieldWidths[0] - 1);
+            strLabelBottomMiddle = RefreshPolicy.isHidden(_propMiddleValueShows, fieldWidths[1])
+                ? "" : getLabelByType(_propMiddleValueShows, fieldWidths[1] - 1);
+            strLabelBottomRight = RefreshPolicy.isHidden(_propRightValueShows, fieldWidths[2])
+                ? "" : getLabelByType(_propRightValueShows, fieldWidths[2] - 1);
+            strLabelBottomFourth = RefreshPolicy.isHidden(_propFourthValueShows, fieldWidths[3])
+                ? "" : getLabelByType(_propFourthValueShows, fieldWidths[3] - 1);
         } else { // Large text
-            strLabelBottomLeft = getLabelByType(_propLeftValueShows, 1);
-            strLabelBottomMiddle = getLabelByType(_propMiddleValueShows, 1);
-            strLabelBottomRight = getLabelByType(_propRightValueShows, 1);
-            strLabelBottomFourth = getLabelByType(_propFourthValueShows, 1);
+            strLabelBottomLeft = RefreshPolicy.isHidden(_propLeftValueShows, fieldWidths[0])
+                ? "" : getLabelByType(_propLeftValueShows, 1);
+            strLabelBottomMiddle = RefreshPolicy.isHidden(_propMiddleValueShows, fieldWidths[1])
+                ? "" : getLabelByType(_propMiddleValueShows, 1);
+            strLabelBottomRight = RefreshPolicy.isHidden(_propRightValueShows, fieldWidths[2])
+                ? "" : getLabelByType(_propRightValueShows, 1);
+            strLabelBottomFourth = RefreshPolicy.isHidden(_propFourthValueShows, fieldWidths[3])
+                ? "" : getLabelByType(_propFourthValueShows, 1);
         }
     }
 
     function getValueByTypeWithUnit(complicationType as Number, width as Number) as String {
+        if (!((complicationType as Object?) instanceof Lang.Number)
+                || RefreshPolicy.isHidden(complicationType, width)) {
+            return "";
+        }
         var value = getValueByType(complicationType, width);
         var unit = getUnitByType(complicationType);
         if (unit.length() > 0 && value.length() > 0) {
@@ -151,10 +198,31 @@ class ValueResolver {
         return value;
     }
 
+    function getValueByType(complicationType as Number, width as Number) as String {
+        if (!((complicationType as Object?) instanceof Lang.Number)
+                || RefreshPolicy.isHidden(complicationType, width)) {
+            return "";
+        }
+        if (_hasNow && RefreshPolicy.isHourlyValue(complicationType)) {
+            var now = _nowMoment.value();
+            if (RefreshPolicy.isDue(_hourlyCacheAt, now, 3600)) {
+                _hourlyCache = {} as Dictionary;
+                _hourlyCacheAt = now;
+            }
+            var key = complicationType.toString() + "_" + width.toString();
+            var cached = _hourlyCache.get(key) as String?;
+            if (cached != null) { return cached as String; }
+            var value = getValueByTypeUncached(complicationType, width);
+            _hourlyCache.put(key, value);
+            return value;
+        }
+        return getValueByTypeUncached(complicationType, width);
+    }
+
     // Range-split if chain rather than a switch: a Monkey C switch calls equals() once
     // per case, and this runs a dozen times per screen update. Add a new type to the
     // block that covers its number.
-    function getValueByType(complicationType as Number, width as Number) as String {
+    hidden function getValueByTypeUncached(complicationType as Number, width as Number) as String {
         if (width == 0 || complicationType == -2) { return ""; }
         if (!((complicationType as Object?) instanceof Lang.Number)) { return ""; } // < and == below need one
         if (complicationType < 16) {

@@ -29,6 +29,16 @@ class DataHelper {
     hidden var cgmAgeComplicationId as Complications.Id? = null;
     hidden var _stressId as Complications.Id = new Complications.Id(Complications.COMPLICATION_TYPE_STRESS);
     hidden var _bbId as Complications.Id = new Complications.Id(Complications.COMPLICATION_TYPE_BODY_BATTERY);
+    hidden var _recoveryId as Complications.Id = new Complications.Id(Complications.COMPLICATION_TYPE_RECOVERY_TIME);
+
+    // Body Battery, stress, and recovery are minute-cadence values. Each has
+    // its own timestamp so first use of one does not make another stale.
+    hidden var _cachedStress as Number? = null;
+    hidden var _cachedStressAt as Number = -1;
+    hidden var _cachedBB as Number? = null;
+    hidden var _cachedBBAt as Number = -1;
+    hidden var _cachedRecovery as String = "";
+    hidden var _cachedRecoveryAt as Number = -1;
     var vo2RunTrend as String = "";
     var vo2BikeTrend as String = "";
     var lastLowBattery as Boolean = false;
@@ -47,6 +57,12 @@ class DataHelper {
     public var dailyCounter as Number = 0;
 
     function initialize() {}
+
+    function invalidateMinuteCache() as Void {
+        _cachedStressAt = -1;
+        _cachedBBAt = -1;
+        _cachedRecoveryAt = -1;
+    }
 
     // --- Activity & sensor data ---
 
@@ -70,13 +86,19 @@ class DataHelper {
     }
 
     function getStressData() as Number? {
+        var now = Time.now().value();
+        if (!RefreshPolicy.isDue(_cachedStressAt, now, 60)) {
+            return _cachedStress;
+        }
+        _cachedStressAt = now;
+        _cachedStress = null;
         try {
             var complication_stress = Complications.getComplication(_stressId);
             if (complication_stress != null && complication_stress.value != null) {
-                return complication_stress.value;
+                _cachedStress = (complication_stress.value as Numeric).toNumber();
             }
         } catch(e) {}
-        return null;
+        return _cachedStress;
     }
 
     function getStressColor(val as Number) as Graphics.ColorType {
@@ -84,11 +106,19 @@ class DataHelper {
     }
 
     function getBBData() as Number? {
+        var now = Time.now().value();
+        if (!RefreshPolicy.isDue(_cachedBBAt, now, 60)) {
+            return _cachedBB;
+        }
+        _cachedBBAt = now;
+        _cachedBB = null;
         try {
             var complication_bb = Complications.getComplication(_bbId);
-            if (complication_bb != null && complication_bb.value != null) { return complication_bb.value; }
+            if (complication_bb != null && complication_bb.value != null) {
+                _cachedBB = (complication_bb.value as Numeric).toNumber();
+            }
         } catch(e) {}
-        return null;
+        return _cachedBB;
     }
 
     function getSleepScoreData() as Number? {
@@ -400,15 +430,24 @@ class DataHelper {
     }
 
     function getRecoveryTimeVal(numberFormat as String) as String {
+        var now = Time.now().value();
+        if (!RefreshPolicy.isDue(_cachedRecoveryAt, now, 60)) {
+            return _cachedRecovery;
+        }
+        _cachedRecoveryAt = now;
+        _cachedRecovery = "";
         try {
-            var complication = Complications.getComplication(new Complications.Id(Complications.COMPLICATION_TYPE_RECOVERY_TIME));
+            var complication = Complications.getComplication(_recoveryId);
             if (complication != null && complication.value != null) {
                 var recovery_h = complication.value / 60.0;
-                if(recovery_h < 9.9 and recovery_h != 0) { return recovery_h.format("%.1f"); }
-                return Math.round(recovery_h).toNumber().format(numberFormat);
+                if(recovery_h < 9.9 and recovery_h != 0) {
+                    _cachedRecovery = recovery_h.format("%.1f");
+                } else {
+                    _cachedRecovery = Math.round(recovery_h).toNumber().format(numberFormat);
+                }
             }
         } catch(e) {}
-        return "";
+        return _cachedRecovery;
     }
 
     function getTrainingStatusVal() as String {

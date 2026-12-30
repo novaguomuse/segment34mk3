@@ -12,10 +12,20 @@ class ThemeManager {
     hidden var _propColorOverride as String = "";
     hidden var _propColorOverride2 as String = "";
 
+    // Sunrise/sunset event cached hourly. The cached event time is still
+    // checked every minute, so night theme switches at the event rather
+    // than up to an hour late. Location/settings changes invalidate it.
+    hidden var _cachedNextSunEvent as Lang.Array = [];
+    hidden var _cachedNextSunEventAt as Number = -1;
+    hidden var _cachedSunLocationSignature as String = "";
+
     function initialize() {}
 
     function resetNightMode() as Void {
         _nightMode = null;
+        _cachedNextSunEvent = [];
+        _cachedNextSunEventAt = -1;
+        _cachedSunLocationSignature = "";
     }
 
     function update(
@@ -167,10 +177,30 @@ class ThemeManager {
 
         // From Sunset to Sunrise
         if(weatherCondition != null) {
-            var nextSunEventArray = getNextSunEvent(weatherCondition);
-            if(nextSunEventArray != null && nextSunEventArray.size() == 2) {
-                return nextSunEventArray[1] as Boolean;
+            var signature = "";
+            if (weatherCondition.observationLocationPosition != null) {
+                var degrees = weatherCondition.observationLocationPosition.toDegrees();
+                signature = RefreshPolicy.locationSignature(
+                    (degrees[0] as Numeric).toFloat(),
+                    (degrees[1] as Numeric).toFloat());
             }
+            var nowEpoch = now.value();
+            var eventPassed = _cachedNextSunEvent.size() == 2
+                && (_cachedNextSunEvent[0] as Time.Moment).value() <= nowEpoch;
+            if (!signature.equals(_cachedSunLocationSignature)
+                    || eventPassed
+                    || RefreshPolicy.isDue(_cachedNextSunEventAt, nowEpoch, 3600)) {
+                _cachedSunLocationSignature = signature;
+                _cachedNextSunEventAt = nowEpoch;
+                _cachedNextSunEvent = getNextSunEvent(weatherCondition);
+            }
+            if(_cachedNextSunEvent.size() == 2) {
+                return _cachedNextSunEvent[1] as Boolean;
+            }
+        } else {
+            _cachedNextSunEvent = [];
+            _cachedNextSunEventAt = -1;
+            _cachedSunLocationSignature = "";
         }
 
         return false;
