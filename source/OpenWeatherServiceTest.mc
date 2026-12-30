@@ -138,7 +138,7 @@ function testOneCallPageFixture(logger as Test.Logger) as Boolean {
         "next" => "https://api.openweathermap.org/data/4.0/onecall/timeline/1h?cnt=4&lat=37.6600&lon=-122.4100&start=" + (start + 7200).toString() + "&appid=KEY"
     } as Dictionary;
     var r = OpenWeatherService.parseOneCallPage(page, start, 0, 4);
-    var entries = r[1] as Array;
+    var entries = r[1] as Array<Dictionary>;
     return r[0] == true && entries.size() == 2
         && (entries[0] as Dictionary)["precipitationChance"] == 0
         && (entries[1] as Dictionary)["precipitationChance"] == 100
@@ -211,7 +211,7 @@ function testRefine15SnowTransitionAndFixture(logger as Test.Logger) as Boolean 
          "weather" => [{"id" => 800, "main" => "Clear"}]}],
         "next" => "https://api.openweathermap.org/data/4.0/onecall/timeline/15min?cnt=4&start=" + (start + 2700).toString() + "&appid=KEY"} as Dictionary;
     var r = OpenWeatherService.parseOneCallPageStep(page, start, 0, 4, 900, "15min");
-    var entries = r[1] as Array;
+    var entries = r[1] as Array<Dictionary>;
     var tr = OpenWeatherService.transitionFromEntries(entries, 0);
     var badNext = {"data" => [{"dt" => start, "pop" => 0}],
         "next" => "https://api.openweathermap.org/data/4.0/onecall/timeline/1h?cnt=4&start=" + (start + 900).toString()} as Dictionary;
@@ -228,7 +228,7 @@ function testRefine15RainStart(logger as Test.Logger) as Boolean {
         {"forecastTime" => start, "wet" => 0, "precipitationChance" => 10},
         {"forecastTime" => start + 900, "wet" => 0, "precipitationChance" => 20},
         {"forecastTime" => start + 1800, "wet" => 1, "precipitationChance" => 80}
-    ] as Array;
+    ] as Array<Dictionary>;
     var tr = OpenWeatherService.transitionFromEntries(entries, 0);
     return tr != null && tr[0] == 0 && tr[1] == start + 1800 && tr[2] == 80;
 }
@@ -242,17 +242,17 @@ function testRefine15TransitionHourOnly(logger as Test.Logger) as Boolean {
         {"forecastTime" => start + 4500, "wet" => 0, "precipitationChance" => 20},
         {"forecastTime" => start + 5400, "wet" => 1, "precipitationChance" => 80},
         {"forecastTime" => start + 6300, "wet" => 1, "precipitationChance" => 90}
-    ] as Array;
+    ] as Array<Dictionary>;
     var tr = OpenWeatherService.refinedTransition(entries, [0, start + 7200, 80]);
     // Dry transition, first slot already dry.
     var dry = OpenWeatherService.refinedTransition([
         {"forecastTime" => start, "wet" => 0, "precipitationChance" => 0}
-    ] as Array, [1, start + 3600, 0]);
+    ] as Array<Dictionary>, [1, start + 3600, 0]);
     // No flip in transition hour: keep hourly boundary.
     var none = OpenWeatherService.refinedTransition([
         {"forecastTime" => start, "wet" => 0, "precipitationChance" => 10},
         {"forecastTime" => start + 2700, "wet" => 0, "precipitationChance" => 20}
-    ] as Array, [0, start + 3600, 80]);
+    ] as Array<Dictionary>, [0, start + 3600, 80]);
     return tr[0] == 0 && tr[1] == start + 5400 && tr[2] == 80
         && dry[0] == 1 && dry[1] == start
         && none[0] == 0 && none[1] == start + 3600;
