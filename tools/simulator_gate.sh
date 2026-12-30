@@ -56,6 +56,19 @@ x=m[0]
 assert x['valueType']=='string' and x['configType']=='alphaNumeric', x
 assert x['defaultValue']=='' and x['configRequired']==False, x
 print('owmApiKey schema ok: string alphaNumeric default blank')
+import collections
+assert len(d['settings']) == 85, len(d['settings'])
+assert len({x['key'] for x in d['settings']}) == 85
+counts = collections.Counter((x['valueType'], x['configType']) for x in d['settings'])
+assert counts == {('number','list'):62, ('string','alphaNumeric'):11,
+                  ('boolean','boolean'):11, ('number','numeric'):1}, counts
+by = {x['key']: x for x in d['settings']}
+assert [o['value'] for o in by['weatherProvider']['configOptions']] == [0,1,2]
+for line in ('weatherLine1Shows','weatherLine2Shows'):
+    vals = [o['value'] for o in by[line]['configOptions']]
+    assert all(v in vals for v in (60,61,77,79)), (line, vals)
+assert all(not x['configReadonly'] for x in d['settings'])
+print('settings schema ok: 85 unique, 62 list, 11 alphaNumeric, 11 boolean, 1 numeric')
 PYEOF
 echo "build ok: $(stat -c%s out/fixed.prg) prg, $(stat -c%s out/beta.iq) iq"
 sha256sum out/fixed.prg out/test.prg out/beta.iq

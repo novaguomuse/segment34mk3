@@ -81,6 +81,27 @@ class Segment34App extends Application.AppBase {
       }
     }
 
+    // Provider prefix of a stored signature, -1 when absent/corrupt.
+    static function signatureProvider(signature as String?) as Number {
+        if (signature == null) { return -1; }
+        var bar = (signature as String).find("|");
+        if (bar == null || bar == 0) { return -1; }
+        var parsed = (signature as String).substring(0, bar).toNumber();
+        return parsed == null ? -1 : parsed as Number;
+    }
+
+    // Weather cached by another provider must not render after a switch:
+    // Garmin native repopulates on next updateWeather, OWM/Open-Meteo
+    // refetch earliest. Stale cross-provider storage showed UNKNOWN/blank.
+    static function clearProviderWeatherStorage() as Void {
+        var keys = ["current_conditions", "hourly_forecast", "rain_forecast",
+            "tomorrow_weather", "wx_error", "wx_last_update",
+            "owm_forecast_last_update", "owm_tomorrow_last_update"];
+        for (var i = 0; i < keys.size(); i++) {
+            Application.Storage.deleteValue(keys[i]);
+        }
+    }
+
     hidden function onSettingsChangedInner() as Void {
         // Force a fetch only when weather-relevant settings changed
         // (provider, key, location, weather lines/formats). Visual-only
@@ -92,6 +113,10 @@ class Segment34App extends Application.AppBase {
         var previous = Application.Storage.getValue(
             "wx_settings_signature") as String?;
         Application.Storage.setValue("wx_settings_signature", signature);
+        if (previous != null && signatureProvider(previous)
+                != safeNumber(Application.Properties.getValue("weatherProvider"), 0)) {
+            clearProviderWeatherStorage();
+        }
         if (previous == null || !(previous as String).equals(signature)) {
             Application.Storage.deleteValue("wx_last_update");
             Application.Storage.deleteValue("owm_forecast_last_update");

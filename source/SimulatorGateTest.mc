@@ -167,3 +167,93 @@ function testGateOwmApiKeyPropertyRoundtrip(logger as Test.Logger) as Boolean {
         && (loaded as String).equals("0123456789abcdef0123456789abcdef")
         && sig.find(":32|") != null;
 }
+
+// All 85 properties (63 number, 11 string, 11 boolean) roundtrip:
+// set non-default, reload exact, restore previous. Settings-save proof
+// for every property type, not only owmApiKey.
+(:test)
+function testGateAllPropertiesRoundtrip(logger as Test.Logger) as Boolean {
+    var numKeys = ["colorTheme", "nightColorTheme", "nightThemeActivation", "hourFormat", "timeSeparator", "tempUnit", "distanceUnit", "windUnit", "precipAmountUnit", "pressureUnit", "notificationCountShows", "secondsShows", "topPartShows", "sunriseFieldShows", "sunsetFieldShows", "histogramData", "histogramSize", "graphStyle", "clockOutlineStyle", "clockGradientOverlay", "clockFont", "fontSize", "updateFreq", "batteryVariant", "weatherLine1Shows", "weatherLine2Shows", "fieldLayout", "leftValueShows", "middleValueShows", "rightValueShows", "fourthValueShows", "bottomFieldShows", "bottomField2Shows", "bottomGraphStyle", "aodStyle", "aodFieldShows", "aodRightFieldShows", "dateFieldShows", "leftBarShows", "rightBarShows", "sideBarWidth", "aodAlignment", "dateAlignment", "bottomFieldAlignment", "bottomFieldLabelAlignment", "dateFormat", "smallFontVariant", "bottomFontVariant", "hemisphere", "tzOffset1", "tzOffset2", "tzHourFormat", "icon1", "icon2", "weekOffset", "pressToOpenTop", "pressToOpenMiddle", "pressToOpenBottomLeft", "pressToOpenBottomCenter", "pressToOpenBottomRight", "labelVisibility", "weatherProvider", "owmRefreshInterval"];
+    var strKeys = ["colorOverride", "colorOverride2", "weatherFormat1", "weatherFormat2", "nextEventTitle", "nextEventStart", "dateCustomFormat", "tzName1", "tzName2", "owmApiKey", "owmLocationOverride"];
+    var boolKeys = ["zeropadHour", "showTempUnit", "showSeconds", "graphXAxisLabels", "graphYAxisLabels", "showClockBg", "showDataBg", "alwaysShowSeconds", "limitBarHeight", "stressDynamicColor", "uvIndexClearSky"];
+    if (numKeys.size() + strKeys.size() + boolKeys.size() != 85) { return false; }
+    for (var i = 0; i < numKeys.size(); i++) {
+        var prev = Application.Properties.getValue(numKeys[i]);
+        Application.Properties.setValue(numKeys[i], 4242 + i);
+        var loaded = Application.Properties.getValue(numKeys[i]);
+        Application.Properties.setValue(numKeys[i],
+            prev instanceof Number ? prev as Number : 0);
+        if (!(loaded instanceof Number) || (loaded as Number) != 4242 + i) {
+            logger.debug("number roundtrip fail " + numKeys[i]); return false;
+        }
+    }
+    for (var i = 0; i < strKeys.size(); i++) {
+        var prev = Application.Properties.getValue(strKeys[i]);
+        Application.Properties.setValue(strKeys[i], "gate-value-" + i.toString());
+        var loaded = Application.Properties.getValue(strKeys[i]);
+        Application.Properties.setValue(strKeys[i],
+            prev instanceof String ? prev as String : "");
+        if (!(loaded instanceof String)
+                || !(loaded as String).equals("gate-value-" + i.toString())) {
+            logger.debug("string roundtrip fail " + strKeys[i]); return false;
+        }
+    }
+    for (var i = 0; i < boolKeys.size(); i++) {
+        var prev = Application.Properties.getValue(boolKeys[i]);
+        var want = !(prev instanceof Boolean && (prev as Boolean));
+        Application.Properties.setValue(boolKeys[i], want);
+        var loaded = Application.Properties.getValue(boolKeys[i]);
+        Application.Properties.setValue(boolKeys[i],
+            prev instanceof Boolean ? prev as Boolean : false);
+        if (!(loaded instanceof Boolean) || (loaded as Boolean) != want) {
+            logger.debug("boolean roundtrip fail " + boolKeys[i]); return false;
+        }
+    }
+    return true;
+}
+
+// Provider x Line1/Line2 field combos: properties persist, signature
+// changes with provider/fields, provider switch clears stale weather.
+(:test)
+function testGateProviderFieldCombos(logger as Test.Logger) as Boolean {
+    var providers = [0, 1, 2];
+    var fields = [60, 61, 77, 79];
+    var prevProvider = Application.Properties.getValue("weatherProvider");
+    var prevLine1 = Application.Properties.getValue("weatherLine1Shows");
+    var prevLine2 = Application.Properties.getValue("weatherLine2Shows");
+    var ok = true;
+    for (var p = 0; p < providers.size() && ok; p++) {
+        for (var a = 0; a < fields.size() && ok; a++) {
+            for (var b = 0; b < fields.size() && ok; b++) {
+                Application.Properties.setValue("weatherProvider", providers[p]);
+                Application.Properties.setValue("weatherLine1Shows", fields[a]);
+                Application.Properties.setValue("weatherLine2Shows", fields[b]);
+                ok = Application.Properties.getValue("weatherProvider") == providers[p]
+                    && Application.Properties.getValue("weatherLine1Shows") == fields[a]
+                    && Application.Properties.getValue("weatherLine2Shows") == fields[b];
+                var sig = Segment34App.weatherSettingsSignature(providers[p],
+                    "", "", fields[a], fields[b], -2, -2, "o, c", "p, x");
+                ok = ok && Segment34App.signatureProvider(sig) == providers[p];
+            }
+        }
+    }
+    Application.Properties.setValue("weatherProvider",
+        prevProvider instanceof Number ? prevProvider as Number : 0);
+    Application.Properties.setValue("weatherLine1Shows",
+        prevLine1 instanceof Number ? prevLine1 as Number : 79);
+    Application.Properties.setValue("weatherLine2Shows",
+        prevLine2 instanceof Number ? prevLine2 as Number : 77);
+    if (!ok) { return false; }
+    if (Segment34App.signatureProvider(null) != -1
+            || Segment34App.signatureProvider("junk") != -1
+            || Segment34App.signatureProvider("1|0:0||79|77") != 1) { return false; }
+    Application.Storage.setValue("current_conditions", {"condition" => 53});
+    Application.Storage.setValue("hourly_forecast", [{"condition" => 53}]);
+    Application.Storage.setValue("rain_forecast", [0, 1, 0]);
+    Application.Storage.setValue("tomorrow_weather", [1, 2, 3, 4, 0, 53]);
+    Segment34App.clearProviderWeatherStorage();
+    return Application.Storage.getValue("current_conditions") == null
+        && Application.Storage.getValue("hourly_forecast") == null
+        && Application.Storage.getValue("rain_forecast") == null
+        && Application.Storage.getValue("tomorrow_weather") == null;
+}

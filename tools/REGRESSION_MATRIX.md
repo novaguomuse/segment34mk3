@@ -1,4 +1,4 @@
-# Segment34 regression matrix v1.0.0 to v1.0.12
+# Segment34 regression matrix v1.0.0 to v1.0.13 pending
 
 No beta upload until `tools/simulator_gate.sh` (build + all unit tests +
 25s startup, peak headroom >= 8192) and `tools/simulator_scenarios.sh`
@@ -32,3 +32,4 @@ on the exact candidate.
 | Time of day | `testGateFetchTimeOfDayMatrix`: awake, before sleep, sleep, wake-1h, wake before 01:00 |
 | Rendered face | `tools/simulator_scenarios.sh` scenarios 0-7 screenshots + L1/L2/TOP log assertions |
 | Memory | Gate GATE_MEM probe, peak headroom floor 8192 bytes |
+| 1.0.13 pending | OWM key blank readback; provider Garmin + weather-data fields UNKNOWN/blank from stale cross-provider storage | Provider switch clears cached weather; all-property roundtrip + provider/field combo gate tests; compiled schema check | Gate tests + schema; device settings-sync proof pending |

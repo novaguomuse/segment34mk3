@@ -31,6 +31,10 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
+### v1.0.13 (pending, not uploaded)
+- Provider switch clears cached weather from previous provider, preventing stale UNKNOWN/blank lines after switching to Garmin or back.
+- Gate: all 85 properties roundtrip, provider x Line1/Line2 field combinations, compiled settings schema counts/options.
+
 ### v1.0.12
 - Fix v1.0.11 Out Of Memory crash on update: compact condition-name mapping (no 54-entry arrays), bitmask wet-condition check, test helpers excluded from release via testonly annotation.
 - Mandatory simulator gate `tools/simulator_gate.sh`: fr970 build, all unit tests, 25s simulator startup no crash/OOM, peak memory headroom at least 8192 bytes, before any upload.
