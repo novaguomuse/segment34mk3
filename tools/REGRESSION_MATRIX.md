@@ -1,0 +1,34 @@
+# Segment34 regression matrix v1.0.0 to v1.0.12
+
+No beta upload until `tools/simulator_gate.sh` (build + all unit tests +
+25s startup, peak headroom >= 8192) and `tools/simulator_scenarios.sh`
+(8 seeded Line1/Line2 storage scenarios, rendered text + screenshots) pass
+on the exact candidate.
+
+| Ver | Issue (before) | Fix | After evidence |
+|---|---|---|---|
+| 1.0.0 | Forecast cnt too large / no dry suffix | cnt8 forecast | Device photo Dec 29: `100% DRY IN 10H`; `testDynamicForecastSlotCount` |
+| 1.0.1 | No smart today/tomorrow lines | Fields 77/79 smart lines | Device photo; `testSmartWeatherDynamicMapping`, `testTomorrowWeatherRainStart` |
+| 1.0.2 | Top pair clipped, labels shown | Hide FL/SET labels, larger top pair | Device photo; `testTopPairString` |
+| 1.0.3/4 | Calendar title hunt: native longLabel generic `Next Event` | Field 78 time only, manual title fallback, smart context removed | Device photo `04:00 NEXT EVEN`; `testCalendarEventTitleTruncates`, `testParseNextEventStart` |
+| 1.0.5 | Top font clipped at 27px, gap at 20px | 24px top pair | Device photo Dec 29 14:48; scenario TOP log |
+| 1.0.6 | 3-hour slots, fixed horizon, repeated retries | One Call hourly cnt4 pages, dynamic horizon, conditional 15-min transition hour (1 call), retry once 5min | `testOneCallPageFixture`, `testRefine15TriggerBoundaries`, `testFailureRetryOnceThenNormalInterval`, `testOneCallCap500` |
+| 1.0.7 | Forecast every cycle, color save refetch, redraw waste | Adaptive forecast, tomorrow segment cadence, settings signature, minute/hourly display refresh, skip hidden | `testAdaptiveForecastInterval`, `testForecastPlanSegments`, `testVisualSettingsSaveKeepsSchedule`, `testHiddenFieldCodes`, `testMinuteRefreshBoundary` |
+| 1.0.8 | Evening `MIST` no suffix: scan stopped at sleep, stale hourly condition | Full-horizon transition scan, One Call current wins, independent current 15min, everything One Call, free fallback only | `testEveningMistRainTomorrowTransition`; scenario 2 `MIST RAIN 13H` |
+| 1.0.9 | `HEAVY RAIN` no suffix after rain started: only first transition stored | Store transition sequence, resolve by current wet/dry, mismatch recovery | `testRainForecastTransitionSequence`; scenario 0 `HVY RAIN DRY 8H`, scenario 5 past-start `MOD RAIN DRY 34H` |
+| 1.0.10 | Line1 blank wrong-day tomorrow, stale top, battery threshold 20% | Wrong-day/blank forces full forecast, face-show recheck, 48h suffix, battery 10% hourly | `testTomorrowWeatherStaleDayBlank`, `testFetchPolicyIntervals` (10/11/charging); scenario 4 wrong-day guard |
+| 1.0.11 | Blank Line1/Line2 matrix, settings key-save IQ error, then OOM crash on update | Blank QA matrix, unified wet, error no override, crash guards, safe property getters; OOM root cause: release bytecode over 128KB watch-face limit | `testLineBlankQaMatrix`, `testSafePropertyGetters`, `testGateCorruptStorageNoCrash`; scenario 3 error override; before: v1.0.11 simulator/device OOM, after: gate headroom |
+| 1.0.12 | Compile-only proof insufficient; headroom 4,704 bytes | Mandatory simulator gate, memory trim: lazy graph renderers, AMOLED palettes to string resource, font dedupe, lazy AOD font/pattern, packed condition tables | Gate: all unit tests pass, startup peak headroom >= 8192, screenshot; scenarios 0-7 rendered text verified |
+
+## E2E coverage areas
+
+| Area | Evidence |
+|---|---|
+| API keys / settings save | `testSafePropertyGetters`, `testWeatherSettingsSignature`, `testVisualSettingsSaveKeepsSchedule`, corrupt-storage gate tests |
+| OWM APIs | One Call current/hourly/15-min fixtures, pagination gap/duplicate/bad-next, cap 500, free fallback decision tests |
+| Battery optimizations | Adaptive forecast, clear/low-battery hourly current, sleep suppression wake-1h, retry once, minute/hourly refresh, skip hidden, lazy graph/AOD resources |
+| Weather today permutations | `testGateTodayMatrixPermutations`: 12 conditions x 9 transition shapes |
+| Weather tomorrow permutations | `testGateTomorrowMatrixPermutations`: 8 conditions x plain/wrong-day/range/PM |
+| Time of day | `testGateFetchTimeOfDayMatrix`: awake, before sleep, sleep, wake-1h, wake before 01:00 |
+| Rendered face | `tools/simulator_scenarios.sh` scenarios 0-7 screenshots + L1/L2/TOP log assertions |
+| Memory | Gate GATE_MEM probe, peak headroom floor 8192 bytes |

@@ -2,23 +2,34 @@
 # Mandatory pre-upload gate. No candidate is ready until this passes.
 # Usage: tools/simulator_gate.sh [outdir]
 # Env: SDK (default ~/.Garmin/ConnectIQ/Sdks/connectiq-sdk-lin-9.3.1),
-#      JAVA_HOME_BIN, DEV_KEY, SIM_LIBS (extra LD_LIBRARY_PATH for simulator)
+#      JAVA_HOME_BIN, DEV_KEY, SIM_LIBS (extra LD_LIBRARY_PATH for simulator),
+#      GATE_MIN_HEADROOM (bytes, default 8192)
 set -u
 cd "$(dirname "$0")/.."
 OUT="${1:-/tmp/seg34-gate}"
 SDK="${SDK:-$HOME/.Garmin/ConnectIQ/Sdks/connectiq-sdk-lin-9.3.1}"
 JAVA="${JAVA_HOME_BIN:-$HOME/workspace/ciq-local/jre/bin}/java"
 KEY="${DEV_KEY:-$HOME/workspace/connectiq-toolchain/private/developer_key.der}"
-export LD_LIBRARY_PATH="${SIM_LIBS:-/tmp/simlibs/root/usr/lib/x86_64-linux-gnu}:${LD_LIBRARY_PATH:-}"
+MIN_HEADROOM="${GATE_MIN_HEADROOM:-8192}"
+SIM_LIBS="${SIM_LIBS:-$HOME/workspace/ciq-local/simlibs/root/usr/lib/x86_64-linux-gnu}"
+[ -d "$SIM_LIBS" ] && export LD_LIBRARY_PATH="$SIM_LIBS:${LD_LIBRARY_PATH:-}"
 export PATH="$(dirname "$JAVA"):$PATH"
 export TZ=America/Los_Angeles
 fail() { echo "GATE FAIL: $1"; exit 1; }
+case "$OUT" in /|"$HOME"|"$HOME/workspace") fail "unsafe outdir $OUT";; esac
 [ -f "$SDK/bin/monkeybrains.jar" ] || fail "SDK missing"
+[ -x "$SDK/bin/simulator" ] || fail "simulator missing"
 [ -f "$KEY" ] || fail "signing key missing"
+command -v xvfb-run >/dev/null || fail "xvfb-run missing"
+command -v import >/dev/null || command -v ffmpeg >/dev/null \
+  || fail "import or ffmpeg missing (screenshot evidence)"
+missing_libs=$(ldd "$SDK/bin/simulator" 2>/dev/null | grep 'not found' || true)
+[ -z "$missing_libs" ] || fail "simulator libraries missing: $missing_libs"
 
 # Build in a copy with workflow defaults/beta ID, exactly like CI.
 rm -rf "$OUT"; mkdir -p "$OUT"
 cp -r . "$OUT/src" 2>/dev/null || fail "copy"
+rm -rf "$OUT/src/.git"
 cd "$OUT/src"
 sed -n '71,106p' .github/workflows/build-fr970.yml | sed 's/^ *//' > /tmp/gate-seds.sh
 bash /tmp/gate-seds.sh || fail "defaults seds"
@@ -39,23 +50,74 @@ J -o out/beta.iq -f monkey-fr970.jungle -y "$KEY" -e -w -r >>../build.log 2>&1 \
 echo "build ok: $(stat -c%s out/fixed.prg) prg, $(stat -c%s out/beta.iq) iq"
 sha256sum out/fixed.prg out/test.prg out/beta.iq
 
-# Simulator: unit tests must all pass, then watch face must stay up 25s
-# with no crash/OOM in console. Screenshot if ImageMagick present.
-run_sim() { # $1=prg $2=extra monkeydo args $3=log $4=timeout
-  timeout "$4" xvfb-run -a bash -c \
-    "'$SDK/bin/simulator' & sleep 8; timeout 90 '$SDK/bin/monkeydo' '$1' fr970 $2; echo MONKEYDO_EXIT=\$?" \
-    > "$3" 2>&1
-}
-run_sim "$OUT/src/out/test.prg" "-t" "$OUT/tests.log" 180
-grep -q "FAILED" "$OUT/tests.log" && { grep -E "FAIL$|ERROR$|FAILED" "$OUT/tests.log"; fail "unit tests"; }
-grep -E "Ran [0-9]+ tests" "$OUT/tests.log" || fail "unit tests did not run"
-echo "unit tests ok"
+# Startup memory probe: gate-copy only, after shipped artifacts are built.
+# Inject one println at onUpdate entry; probe.prg is never uploaded.
+python3 - <<'PY' || fail "probe inject"
+s = open('source/Segment34View.mc').read()
+needle = "    function onUpdate(dc as Dc) as Void {\n"
+probe = needle + ('        var _gs = System.getSystemStats(); '
+  'System.println("GATE_MEM used=" + _gs.usedMemory + " total=" + _gs.totalMemory'
+  ' + " free=" + _gs.freeMemory);\n')
+assert s.count(needle) == 1, s.count(needle)
+open('source/Segment34View.mc', 'w').write(s.replace(needle, probe))
+PY
+J -o out/probe.prg -f monkey.jungle -y "$KEY" -d fr970 -w -r >>../build.log 2>&1 \
+  || { tail -20 ../build.log; fail "probe build"; }
+echo "probe build ok: $(stat -c%s out/probe.prg) prg (gate only, not uploaded)"
 
+# Simulator unit tests. Known SDK 9.x quirk: monkeydo -t exits 1 even
+# when the summary is PASSED with 0 failed/0 errors (also reported on
+# fr970, Garmin forum 431493). Exit code alone is therefore not proof
+# either way: require a complete, internally consistent summary and
+# accept only exit 0 or 1. Timeout (124), other exits, missing or
+# truncated summary, and any FAIL/ERROR line all fail the gate.
+timeout 180 xvfb-run -a bash -c \
+  "'$SDK/bin/simulator' & sleep 8; timeout 120 '$SDK/bin/monkeydo' '$OUT/src/out/test.prg' fr970 -t; echo MONKEYDO_EXIT=\$?" \
+  > "$OUT/tests.log" 2>&1
+python3 - "$OUT/tests.log" <<'PY' || fail "unit tests (see $OUT/tests.log)"
+import re, sys
+log = open(sys.argv[1], errors='replace').read()
+ran = re.search(r'^Ran (\d+) tests?\s*$', log, re.M)
+summ = re.search(r'^PASSED \(passed=(\d+), failed=(\d+), errors=(\d+)\)\s*$', log, re.M)
+exitm = re.search(r'^MONKEYDO_EXIT=(\d+)\s*$', log, re.M)
+bad_lines = re.findall(r'^(?:FAIL|ERROR)\s*$|FAILED', log, re.M)
+assert ran, 'missing Ran line (truncated?)'
+assert summ, 'missing PASSED summary (truncated or failed?)'
+assert exitm, 'missing MONKEYDO_EXIT'
+n, passed, failed, errors = int(ran.group(1)), *map(int, summ.groups())
+code = int(exitm.group(1))
+assert n > 0 and passed == n and failed == 0 and errors == 0, (n, passed, failed, errors)
+assert not bad_lines, bad_lines[:3]
+assert code in (0, 1), f'monkeydo exit {code} (124=timeout)'
+print(f'unit tests ok: {passed}/{n} passed, 0 failed, 0 errors, '
+      f'MONKEYDO_EXIT={code}' + (' (known SDK quirk, summary verified)' if code == 1 else ''))
+PY
+
+# Watch face startup: probe must report memory every onUpdate for 25s,
+# peak headroom must clear the floor, screenshot must exist.
 timeout 70 xvfb-run -a -s "-screen 0 1280x1024x24" bash -c \
-  "'$SDK/bin/simulator' & sleep 8; timeout 25 '$SDK/bin/monkeydo' '$OUT/src/out/fixed.prg' fr970 & sleep 18; command -v import >/dev/null && import -window root '$OUT/simulator.png' 2>/dev/null; wait; echo done" \
+  "'$SDK/bin/simulator' & sleep 8; timeout 25 '$SDK/bin/monkeydo' '$OUT/src/out/probe.prg' fr970; echo STARTUP_MONKEYDO_EXIT=\$? & sleep 18; if command -v import >/dev/null; then import -window root '$OUT/simulator.png' 2>/dev/null; else ffmpeg -y -loglevel error -f x11grab -video_size 1280x1024 -i \"\$DISPLAY\" -frames:v 1 '$OUT/simulator.png' 2>/dev/null; fi; wait; echo done" \
   > "$OUT/startup.log" 2>&1
 grep -qiE "Out Of Memory|app crash|Error:" "$OUT/startup.log" \
   && { cat "$OUT/startup.log"; fail "simulator startup crash/OOM"; }
-echo "simulator startup ok (25s, no crash/OOM)"
-[ -f "$OUT/simulator.png" ] && echo "screenshot: $OUT/simulator.png"
+python3 - "$OUT/startup.log" "$MIN_HEADROOM" <<'PY' || fail "startup memory evidence (see $OUT/startup.log)"
+import re, sys
+log = open(sys.argv[1], errors='replace').read()
+floor = int(sys.argv[2])
+samples = [(int(u), int(t), int(f)) for u, t, f in
+           re.findall(r'GATE_MEM used=(\d+) total=(\d+) free=(\d+)', log)]
+assert len(samples) >= 10, f'only {len(samples)} GATE_MEM samples (face not updating?)'
+peak = max(u for u, t, f in samples)
+total = samples[0][1]
+assert all(t == total for u, t, f in samples), 'totalMemory changed between samples'
+headroom = total - peak
+print(f'simulator startup ok: {len(samples)} memory samples, '
+      f'peak used={peak} total={total} headroom={headroom} bytes '
+      f'({headroom * 100 // total}% free at peak)')
+assert headroom >= floor, f'headroom {headroom} < floor {floor}'
+PY
+[ -s "$OUT/simulator.png" ] || fail "screenshot missing/empty"
+[ "$(stat -c%s "$OUT/simulator.png")" -gt 10000 ] \
+  || fail "screenshot suspiciously small: $(stat -c%s "$OUT/simulator.png") bytes"
+echo "screenshot: $OUT/simulator.png ($(stat -c%s "$OUT/simulator.png") bytes)"
 echo "GATE PASS"

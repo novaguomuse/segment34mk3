@@ -33,7 +33,9 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ### v1.0.12 (pending)
 - Fix v1.0.11 Out Of Memory crash on update: compact condition-name mapping (no 54-entry arrays), bitmask wet-condition check, test helpers excluded from release via testonly annotation.
-- Mandatory simulator gate `tools/simulator_gate.sh`: fr970 build, all unit tests, 25s simulator startup no crash/OOM before any upload.
+- Mandatory simulator gate `tools/simulator_gate.sh`: fr970 build, all unit tests, 25s simulator startup no crash/OOM, peak memory headroom at least 8192 bytes, before any upload.
+- Memory trim, no feature loss: lazy graph renderers, AMOLED palettes in string resource, font dedupe, lazy AOD font/pattern, packed condition tables.
+- Seeded Line1/Line2 simulator scenarios `tools/simulator_scenarios.sh` and v1.0.0-v1.0.12 regression matrix `tools/REGRESSION_MATRIX.md`.
 
 ### v1.0.11
 - Comprehensive Line1/Line2 blank QA: earliest valid transition within 48h, unified wet state (wet flag/amount/condition), error no longer overrides cached line, 15-min refinement cannot store past transition, up to 8 transitions, tomorrow freshness/coverage validation, condition indices 24-53 named, wake-before-01:00 sleep resume, recovery throttle expiry, dead-end rescheduling, settings-save/onShow/background crash guards with safe property types.

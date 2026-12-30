@@ -119,20 +119,21 @@ class WeatherDisplayHelper {
         return conditionShort((_w as StoredWeather).condition.toNumber());
     }
 
+    // Packed table (54 entries) instead of 54 string literals + array:
+    // bytecode counts against the watch-face memory limit.
     static function conditionShort(idx as Number) as String {
-        var short = [
-            "CLEAR", "CLOUDY", "CLOUDY", "RAIN", "SNOW", "WINDY", "THUNDER",
-            "WINTRY", "FOG", "HAZY", "HAIL", "SHOWERS", "THUNDER", "UNKNOWN",
-            "RAIN", "HVY RAIN", "SNOW", "HVY SNOW", "RAIN SNOW", "RAIN SNOW",
-            "CLOUDY", "RAIN SNOW", "CLEAR", "CLEAR", "SHOWERS", "SHOWERS",
-            "SHOWERS", "(SHOWERS)", "(THUNDER)", "MIST", "DUST", "DRIZZLE",
-            "TORNADO", "SMOKE", "ICE", "SAND", "SQUALL", "SANDSTORM",
-            "VOLC ASH", "HAZE", "FAIR", "HURRICANE", "TROP STORM", "(SNOW)",
-            "(RAIN SNOW)", "(RAIN)", "(SNOW)", "(RAIN SNOW)", "FLURRIES",
-            "FRZ RAIN", "SLEET", "ICE SNOW", "CLOUDY", "UNKNOWN"
-        ];
-        if (idx < 0 || idx >= short.size()) { idx = 53; }
-        return short[idx];
+        if (idx < 0 || idx >= 54) { idx = 53; }
+        var packed = "CLEAR|CLOUDY|CLOUDY|RAIN|SNOW|WINDY|THUNDER|WINTRY|FOG|HAZY|HAIL|SHOWERS|THUNDER|UNKNOWN|RAIN|HVY RAIN|SNOW|HVY SNOW|RAIN SNOW|RAIN SNOW|CLOUDY|RAIN SNOW|CLEAR|CLEAR|SHOWERS|SHOWERS|SHOWERS|(SHOWERS)|(THUNDER)|MIST|DUST|DRIZZLE|TORNADO|SMOKE|ICE|SAND|SQUALL|SANDSTORM|VOLC ASH|HAZE|FAIR|HURRICANE|TROP STORM|(SNOW)|(RAIN SNOW)|(RAIN)|(SNOW)|(RAIN SNOW)|FLURRIES|FRZ RAIN|SLEET|ICE SNOW|CLOUDY|UNKNOWN";
+        var start = 0;
+        var seen = 0;
+        for (var i = 0; i < packed.length(); i++) {
+            if (packed.substring(i, i + 1).equals("|")) {
+                if (seen == idx) { return packed.substring(start, i); }
+                seen++;
+                start = i + 1;
+            }
+        }
+        return packed.substring(start, packed.length());
     }
 
     function getTemperature() as String {
@@ -439,21 +440,18 @@ class WeatherDisplayHelper {
             if (condIdx == 52) { return shortForm ? "THIN CLDS" : "THIN CLOUDS"; }
             return "UNKNOWN";
         }
-        var names = shortForm ? [
-            "CLEAR", "PTLY CLDY", "MSTLY CLDY", "RAIN", "SNOW", "WINDY",
-            "THUNDER", "WINTRY", "FOG", "HAZY", "HAIL", "SHOWERS",
-            "THUNDER", "UNKNOWN", "LT RAIN", "HVY RAIN", "LT SNOW",
-            "HVY SNOW", "RAIN SNOW", "RAIN SNOW", "OVERCAST", "RAIN SNOW",
-            "PTLY CLEAR", "MSTLY CLEAR"
-        ] : [
-            "CLEAR", "PARTLY CLOUDY", "MOSTLY CLOUDY", "RAIN", "SNOW", "WINDY",
-            "THUNDERSTORMS", "WINTRY MIX", "FOG", "HAZY", "HAIL", "SHOWERS",
-            "THUNDERSTORMS", "UNKNOWN", "LIGHT RAIN", "HEAVY RAIN", "LIGHT SNOW",
-            "HEAVY SNOW", "RAIN SNOW", "RAIN SNOW", "OVERCAST CLOUDS", "RAIN SNOW",
-            "PARTLY CLEAR", "MOSTLY CLEAR"
-        ];
         if (condIdx < 0) { return "UNKNOWN"; }
-        return names[condIdx];
+        var packed = shortForm ? "CLEAR|PTLY CLDY|MSTLY CLDY|RAIN|SNOW|WINDY|THUNDER|WINTRY|FOG|HAZY|HAIL|SHOWERS|THUNDER|UNKNOWN|LT RAIN|HVY RAIN|LT SNOW|HVY SNOW|RAIN SNOW|RAIN SNOW|OVERCAST|RAIN SNOW|PTLY CLEAR|MSTLY CLEAR" : "CLEAR|PARTLY CLOUDY|MOSTLY CLOUDY|RAIN|SNOW|WINDY|THUNDERSTORMS|WINTRY MIX|FOG|HAZY|HAIL|SHOWERS|THUNDERSTORMS|UNKNOWN|LIGHT RAIN|HEAVY RAIN|LIGHT SNOW|HEAVY SNOW|RAIN SNOW|RAIN SNOW|OVERCAST CLOUDS|RAIN SNOW|PARTLY CLEAR|MOSTLY CLEAR";
+        var start = 0;
+        var seen = 0;
+        for (var i = 0; i < packed.length(); i++) {
+            if (packed.substring(i, i + 1).equals("|")) {
+                if (seen == condIdx) { return packed.substring(start, i); }
+                seen++;
+                start = i + 1;
+            }
+        }
+        return packed.substring(start, packed.length());
     }
 
     // Smart weather tomorrow (field 79), Line 1 budget 15 chars:

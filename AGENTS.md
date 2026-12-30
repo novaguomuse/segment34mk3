@@ -158,3 +158,11 @@ v1.0.10 unit tests had 10 fails/11 errors because tests were never run.
 Seeded old/corrupt storage and settings-save paths must be covered by
 (:test) cases. Record gate output, artifact SHA256, screenshot path in
 the review before asking upload approval.
+Gate details: `monkeydo -t` on SDK 9.x exits 1 even on a complete
+PASSED summary (known quirk, Garmin forum 431493), so the gate parses
+the summary strictly (Ran N == passed, failed=errors=0, no FAIL/ERROR
+lines) and accepts only exit 0/1; timeout/other exits fail. Startup
+evidence is a gate-only probe build printing GATE_MEM used/total/free
+every onUpdate for 25s: at least 10 samples, peak headroom at least
+8192 bytes, plus a non-trivial screenshot. Simulator libraries live in
+~/workspace/ciq-local/simlibs (not /tmp, which is wiped).

@@ -122,8 +122,8 @@ class Segment34View extends WatchUi.WatchFace {
     hidden var doesPartialUpdate as Boolean = false;
     public var dataHelper as DataHelper = new DataHelper();
     hidden var weatherHelper as WeatherDisplayHelper = new WeatherDisplayHelper();
-    hidden var graphRenderer as GraphRenderer = new GraphRenderer();
-    hidden var bottomGraphRenderer as GraphRenderer = new GraphRenderer();
+    hidden var graphRenderer as GraphRenderer? = null; // lazy: only when a graph is shown
+    hidden var bottomGraphRenderer as GraphRenderer? = null; // lazy: only when a graph is shown
     (:Square) hidden var bottomGraphRenderer2 as GraphRenderer = new GraphRenderer();
     public var resolver as ValueResolver = new ValueResolver(weatherHelper, dataHelper);
     
@@ -244,6 +244,7 @@ class Segment34View extends WatchUi.WatchFace {
         }
 
         if(propTopPartShows == 2) {
+            if(graphRenderer == null) { graphRenderer = new GraphRenderer(); }
             graphRenderer.configure(
                 graphBarWidth, graphBarSpacing, graphTargetWidth, graphHalfWidth, halfMarginY,
                 fontLabel, labelHeight, propGraphData, propGraphStyle, propGraphXAxisLabels, propGraphYAxisLabels,
@@ -252,10 +253,12 @@ class Segment34View extends WatchUi.WatchFace {
             );
         }
 
+        if(propTopPartShows != 2) { graphRenderer = null; }
         var bottomFieldWidth = bottomDataWidth * 5;
         var bottomGraphTargetWidth = Math.round(bottomFieldWidth / (graphBarWidth + graphBarSpacing));
         var bottomGraphHalfWidth = Math.round(bottomFieldWidth / 2);
         if(GraphRenderer.isGraphCode(propBottomFieldShows)) {
+            if(bottomGraphRenderer == null) { bottomGraphRenderer = new GraphRenderer(); }
             bottomGraphRenderer.configure(
                 graphBarWidth, graphBarSpacing, bottomGraphTargetWidth, bottomGraphHalfWidth, halfMarginY,
                 fontLabel, labelHeight, GraphRenderer.graphCodeToDataSource(propBottomFieldShows),
@@ -263,6 +266,7 @@ class Segment34View extends WatchUi.WatchFace {
                 0, propIs24H, propIsMetricDistance, propPressureUnit
             );
         }
+        if(!GraphRenderer.isGraphCode(propBottomFieldShows)) { bottomGraphRenderer = null; }
         configureBottomGraphRenderer2(bottomGraphTargetWidth, bottomGraphHalfWidth);
 
         calculateLayout();
@@ -306,8 +310,8 @@ class Segment34View extends WatchUi.WatchFace {
         propFourthValueShows = p.getValue("fourthValueShows") as Number;
         propBottomFieldShows = p.getValue("bottomFieldShows") as Number;
         loadBottomField2Property();
-        if(propTopPartShows == 2) { graphRenderer.clearCache(); }
-        if(GraphRenderer.isGraphCode(propBottomFieldShows)) { bottomGraphRenderer.clearCache(); }
+        if(propTopPartShows == 2 and graphRenderer != null) { graphRenderer.clearCache(); }
+        if(GraphRenderer.isGraphCode(propBottomFieldShows) and bottomGraphRenderer != null) { bottomGraphRenderer.clearCache(); }
         propLeftBarShows = p.getValue("leftBarShows") as Number;
         propRightBarShows = p.getValue("rightBarShows") as Number;
         propSideBarWidth = p.getValue("sideBarWidth") as Number;
@@ -402,15 +406,10 @@ class Segment34View extends WatchUi.WatchFace {
             drawGradient = null;
         }
 
-        if(propAodStyle != 1) {
-            drawAODPattern = null;
-        } else if(propClockGradientOverlay == 0 or propClockGradientOverlay == 1) {
-            drawAODPattern = Application.loadResource(Rez.Drawables.aod) as BitmapResource;
-        } else if(propClockGradientOverlay == 4 or propClockGradientOverlay == 5) {
-            drawAODPattern = Application.loadResource(Rez.Drawables.aod3) as BitmapResource;
-        } else {
-            drawAODPattern = Application.loadResource(Rez.Drawables.aod2) as BitmapResource;
-        }
+        // AOD pattern/font load lazily in drawAOD and free on wake:
+        // awake peak should not carry sleep-only resources.
+        drawAODPattern = null;
+        fontAODData = null;
     }
 
     (:Round240)
@@ -672,7 +671,9 @@ class Segment34View extends WatchUi.WatchFace {
         } else {
             fontTinyData = Application.loadResource(Rez.Fonts.led_small_lines);
             fontSmallData = loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propSmallFontVariant);
-            fontBottomData = loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propBottomFontVariant);
+            // Same variant = same font file; reuse instead of loading a second copy.
+            fontBottomData = (propBottomFontVariant == propSmallFontVariant) ? fontSmallData
+                : loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propBottomFontVariant);
             fontLabel = fontTinyData;
             fontAODData = Application.loadResource(Rez.Fonts.led_big);
             fontBattery = Application.loadResource(Rez.Fonts.led_lines);
@@ -732,7 +733,9 @@ class Segment34View extends WatchUi.WatchFace {
         } else {
             fontTinyData = Application.loadResource(Rez.Fonts.led_small_lines);
             fontSmallData = loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propSmallFontVariant);
-            fontBottomData = loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propBottomFontVariant);
+            // Same variant = same font file; reuse instead of loading a second copy.
+            fontBottomData = (propBottomFontVariant == propSmallFontVariant) ? fontSmallData
+                : loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propBottomFontVariant);
             fontLabel = fontTinyData;
             fontAODData = Application.loadResource(Rez.Fonts.led_big);
             fontBattery = Application.loadResource(Rez.Fonts.led_lines);
@@ -795,7 +798,9 @@ class Segment34View extends WatchUi.WatchFace {
         } else {
             fontTinyData = Application.loadResource(Rez.Fonts.led_small_lines);
             fontSmallData = loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propSmallFontVariant);
-            fontBottomData = loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propBottomFontVariant);
+            // Same variant = same font file; reuse instead of loading a second copy.
+            fontBottomData = (propBottomFontVariant == propSmallFontVariant) ? fontSmallData
+                : loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propBottomFontVariant);
             fontLabel = fontTinyData;
             fontTopData = loadFontVariant(Rez.Fonts.led_top24, Rez.Fonts.led_top24_readable, Rez.Fonts.led_top24_lines, propSmallFontVariant);
             fontAODData = Application.loadResource(Rez.Fonts.led_big);
@@ -859,7 +864,9 @@ class Segment34View extends WatchUi.WatchFace {
         } else {
             fontTinyData = Application.loadResource(Rez.Fonts.led_small_lines);
             fontSmallData = loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propSmallFontVariant);
-            fontBottomData = loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propBottomFontVariant);
+            // Same variant = same font file; reuse instead of loading a second copy.
+            fontBottomData = (propBottomFontVariant == propSmallFontVariant) ? fontSmallData
+                : loadFontVariant(Rez.Fonts.led_big, Rez.Fonts.led_big_readable, Rez.Fonts.led_big_lines, propBottomFontVariant);
             fontLabel = fontTinyData;
             fontAODData = Application.loadResource(Rez.Fonts.led_big);
             fontBattery = Application.loadResource(Rez.Fonts.led_lines);
@@ -1015,6 +1022,8 @@ class Segment34View extends WatchUi.WatchFace {
 
     // The user has just looked at their watch. Timers and animations may be started here.
     function onExitSleep() as Void {
+        drawAODPattern = null;
+        fontAODData = null;
         lastUpdate = null;
         lastSlowUpdate = null;
         isSleeping = false;
@@ -1297,7 +1306,7 @@ class Segment34View extends WatchUi.WatchFace {
             try { weatherCondition = weatherStorage.read(); } catch(e) {}
         }
         cachedTempUnit = weatherHelper.getTempUnit(propTempUnit);
-        graphRenderer.tempUnit = cachedTempUnit;
+        if(graphRenderer != null) { graphRenderer.tempUnit = cachedTempUnit; }
         weatherHelper.update(weatherCondition, wxError, cachedTempUnit, propShowTempUnit, propWindUnit, propPrecipAmountUnit, propIs24H, propHourFormat);
     }
 
@@ -1483,6 +1492,20 @@ class Segment34View extends WatchUi.WatchFace {
             drawWatchface(dc, now, true, values, false);
             drawPattern(dc, 0x000000, (now.min % 3));
         } else if (propAodStyle == 1) {
+            if(drawAODPattern == null) {
+                if(propClockGradientOverlay == 0 or propClockGradientOverlay == 1) {
+                    drawAODPattern = Application.loadResource(Rez.Drawables.aod) as BitmapResource;
+                } else if(propClockGradientOverlay == 4 or propClockGradientOverlay == 5) {
+                    drawAODPattern = Application.loadResource(Rez.Drawables.aod3) as BitmapResource;
+                } else {
+                    drawAODPattern = Application.loadResource(Rez.Drawables.aod2) as BitmapResource;
+                }
+            }
+            if(fontAODData == null) {
+                fontAODData = (propFontSize == 1)
+                    ? ((propSmallFontVariant == 0) ? fontSmallData : Application.loadResource(Rez.Fonts.led_big))
+                    : Application.loadResource(Rez.Fonts.led);
+            }
             if(propClockOutlineStyle == 0 or propClockOutlineStyle == 2) {
                 // Draw Clock
                 dc.setColor(theme.colors[clock], Graphics.COLOR_TRANSPARENT);
