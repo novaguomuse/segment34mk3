@@ -14,7 +14,7 @@ class FetchPolicy {
     static function effectiveInterval(configured as Number, battery as Float,
             charging as Boolean, condition as Number, rainWithin24h as Boolean) as Number {
         var hourly = configured > 3600 ? configured : 3600;
-        if (!charging && battery <= 20.0f) { return hourly; }
+        if (!charging && battery <= 10.0f) { return hourly; }
         if (condition == 0 && !rainWithin24h) { return hourly; }
         return configured;
     }
@@ -108,6 +108,10 @@ class FetchPolicy {
             transitionAt as Number, configured as Number,
             tomorrowFresh as Boolean, force as Boolean) as Array {
         if (force || lastForecast <= 0) { return [true, true] as Array; }
+        // Wake/day-rollover recovery: blank or wrong-day tomorrow must
+        // not wait out adaptive cadence. Full fetch now; attempt
+        // throttling lives in fetchPlan via last full attempt.
+        if (!tomorrowFresh) { return [true, true] as Array; }
         var interval = adaptiveForecastInterval(now, transitionAt, configured);
         if (!forecastDue(now, lastForecast, interval)) {
             return [false, false] as Array;
@@ -151,6 +155,19 @@ class FetchPolicy {
         var fPlan = forecastPlan(now, lastForecast, transitionAt,
             configured, tomorrowFresh, force);
         var forecastDue = fPlan[0] as Boolean;
+        // Throttle repeated full-horizon recovery attempts (blank
+        // tomorrow/undecided transition) to hourly. Near forecast
+        // success does not clear this; full success updates attempt
+        // and tomorrow freshness, so wake recovery still fires once.
+        if (forecastDue && (fPlan[1] as Boolean) && !force
+                && lastForecast > 0 && now - lastForecast < 3600) {
+            var attempt = Application.Storage.getValue(
+                "owm_full_forecast_attempt") as Number?;
+            if (attempt != null && now - (attempt as Number) < 3600
+                    && (attempt as Number) >= lastForecast) {
+                forecastDue = false;
+            }
+        }
         var currentDueAt = lastCurrent <= 0 ? now
             : lastCurrent + currentIntervalSec;
         var forecastIntervalSec = adaptiveForecastInterval(
@@ -323,14 +340,14 @@ class FetchPolicy {
         return [true, storedDay, storedCount + 1];
     }
 
-    // Hourly slots now through tomorrow sleep, cap 40.
+    // Hourly slots now through tomorrow sleep, cap 48.
     static function hourlySlotCount(now as Number, tzOffsetSec as Number,
             sleepSec as Number, wakeSec as Number) as Number {
         if (sleepSec < 0 || wakeSec < 0 || sleepSec == wakeSec) { return 24; }
         var horizon = tomorrowSleepStart(now, tzOffsetSec, sleepSec) - now;
         if (horizon <= 0) { return 24; }
         var slots = (horizon + 3599) / 3600;
-        if (slots > 40) { slots = 40; }
+        if (slots > 48) { slots = 48; }
         return slots;
     }
 

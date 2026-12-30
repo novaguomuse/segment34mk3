@@ -18,7 +18,7 @@ Upstream store listing: https://apps.garmin.com/apps/7f69a012-cfba-4519-879c-92f
 - Conditional One Call 15-minute refinement when a precipitation transition is within 2 hours. Fetches only the transition hour, 4 records, 1 call.
 - One Call pages use `cnt=4` from measured payloads: cnt3 3,287B, cnt4 4,231B, cnt5 5,167B, cnt20 19,190B.
 - Code cap: 500 One Call calls per UTC day, counting every page. Fallback to free 3-hour forecast at cap or on One Call failure.
-- Adaptive fetch: no fetch during Garmin sleep schedule, resume 1 hour before wake; clear/no precipitation hourly; low battery at or below 20% hourly; forecast interval adapts to transition distance; current weather at configured/effective interval independent of forecast.
+- Adaptive fetch: no fetch during Garmin sleep schedule, resume 1 hour before wake; clear/no precipitation hourly; low battery at or below 10% hourly; forecast interval adapts to transition distance; current weather at configured/effective interval independent of forecast.
 - Failure retry once after 5 minutes, then normal interval.
 - Display optimizations: Body Battery, recovery, and stress every 1 minute; date, sunrise, and sunset every 1 hour; hidden fields/icons/graphs skipped; heart rate every 5 seconds.
 - Personal defaults: plain black background, Persimmon/Cobalt/Icy day colors, orange night colors sunset to sunrise, large HH:MM, date and battery, feels-like and sunset on top, Body Battery/recovery/heart rate below, Body Battery and stress bars.
@@ -30,6 +30,10 @@ GitHub Actions workflow: `.github/workflows/build-fr970.yml`
 Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Connect IQ SDK 9.3.1. Dispatch on branch `personal/fr970-owm-fixed`.
 
 ## Changelog
+
+### v1.0.10 (pending, unreleased)
+- Wake/day-rollover recovery: blank or wrong-day tomorrow line forces full-horizon forecast instead of waiting adaptive cadence; face switch rechecks fetch plan; transition display horizon extended to 48 hours, example `HVY RAIN DRY 34H`; mismatch recovery fetches full horizon.
+- Low-battery hourly current threshold changed from 20% to 10%.
 
 ### v1.0.9
 - Fix Line2 suffix disappearing after precipitation starts: store up to 4 transitions, resolve from current wet/dry state, display first future transition matching current condition, example `HVY RAIN DRY 8H`. Current/forecast state mismatch forces a throttled forecast refresh.

@@ -134,7 +134,7 @@ class OpenWeatherService {
             Application.Storage.setValue(
                 "owm_transition_forecast_attempt", now);
             _forecastDue = true;
-            _fullHorizon = !FetchPolicy.tomorrowSegmentFresh(now);
+            _fullHorizon = true; // transition may lie beyond near horizon
             fetchForecast();
             return;
         }
@@ -148,6 +148,10 @@ class OpenWeatherService {
         // near segment 12-16 slots = 3-4 pages on 1h/2h cadence
         // while tomorrow segment is fresh. Any failure/cap falls
         // back to free 3h forecast fallback below.
+        if (_fullHorizon) {
+            Application.Storage.setValue("owm_full_forecast_attempt",
+                Time.now().value());
+        }
         _oneCallEntries = [] as Array;
         _oneCallPage = 0;
         _oneCallLastT = 0;
@@ -661,6 +665,8 @@ class OpenWeatherService {
     }
 
     hidden function fetchFreeForecastFallback() as Void {
+        Application.Storage.setValue("owm_full_forecast_attempt",
+            Time.now().value());
         _fallbackTried = false;
         var cnt = 8;
         var schedule = FetchPolicy.currentSchedule();

@@ -998,6 +998,10 @@ class Segment34View extends WatchUi.WatchFace {
     // This includes loading resources into memory.
     function onShow() as Void {
         visible = true;
+        // Wake/face-switch recovery: recheck due plan so stale
+        // current, wrong-day tomorrow, or missing transition
+        // schedules earliest fetch instead of waiting cadence.
+        getApp().updateTemporalEvent();
         lastUpdate = null;
         lastSlowUpdate = null;
     }

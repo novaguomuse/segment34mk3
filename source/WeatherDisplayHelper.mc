@@ -297,7 +297,7 @@ class WeatherDisplayHelper {
     }
 
     // Smart weather line (field type 77), Line 2 budget 17 chars:
-    // full condition, plus next precipitation transition within 40h.
+    // full condition, plus next precipitation transition within 48h.
     // No transition: condition only, second variable blank.
     // Dynamic mapping: short condition name when transition present.
     function getSmartWeatherLine() as String {
@@ -334,7 +334,7 @@ class WeatherDisplayHelper {
                     kind = k; diff = d; break;
                 }
             }
-            if (kind >= 0 && diff <= 40 * 3600) {
+            if (kind >= 0 && diff <= 48 * 3600) {
                 var dur = "";
                 if (diff <= 7200) {
                     var mins = (diff + 30) / 60;

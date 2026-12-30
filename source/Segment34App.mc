@@ -135,7 +135,7 @@ class Segment34App extends Application.AppBase {
         }
     }
 
-    hidden function updateTemporalEvent() as Void {
+    function updateTemporalEvent() as Void {
         var provider = (Application.Properties.getValue("weatherProvider") as Number);
         if (provider == 1) {
             var now = Time.now().value();
@@ -151,8 +151,7 @@ class Segment34App extends Application.AppBase {
             if ((plan[0] as Boolean) || (plan[1] as Boolean)) {
                 scheduleEarliestFetch();
             } else {
-                Background.registerForTemporalEvent(
-                    new Time.Moment(now + (plan[3] as Number)));
+                FetchPolicy.scheduleAt(now + (plan[3] as Number));
             }
         } else if (provider == 2) {
             var interval = FetchPolicy.currentInterval();

@@ -8,8 +8,9 @@ function testFetchPolicyIntervals(logger as Test.Logger) as Boolean {
     return FetchPolicy.effectiveInterval(900, 32.0f, false, 20, false) == 900
         && FetchPolicy.effectiveInterval(900, 32.0f, false, 0, false) == 3600
         && FetchPolicy.effectiveInterval(900, 32.0f, false, 0, true) == 900
-        && FetchPolicy.effectiveInterval(900, 20.0f, false, 20, true) == 3600
-        && FetchPolicy.effectiveInterval(900, 20.0f, true, 20, true) == 900
+        && FetchPolicy.effectiveInterval(900, 10.0f, false, 20, true) == 3600
+        && FetchPolicy.effectiveInterval(900, 11.0f, false, 20, true) == 900
+        && FetchPolicy.effectiveInterval(900, 10.0f, true, 20, true) == 900
         && FetchPolicy.effectiveInterval(7200, 10.0f, false, 0, false) == 7200;
 }
 
@@ -208,7 +209,13 @@ function testForecastPlanSegments(logger as Test.Logger) as Boolean {
     var first = FetchPolicy.forecastPlan(now, 0, 0, 900, false, false);
     var mid = FetchPolicy.forecastPlan(
         now, now - 7200, now + 5 * 3600, 900, true, false);
-    return near[0] == true && near[1] == false
+    var wakeStaleTomorrow = FetchPolicy.forecastPlan(
+        now, now - 300, now + 34 * 3600, 900, false, false);
+    var dry34 = WeatherDisplayHelper.formatSmartWeatherLine(
+        502, 15, [1, now + 34 * 3600, 0] as Array, now);
+    return wakeStaleTomorrow[0] == true && wakeStaleTomorrow[1] == true
+        && dry34.equals("HVY RAIN DRY 34H")
+        && near[0] == true && near[1] == false
         && nearStaleTomorrow[0] == true && nearStaleTomorrow[1] == true
         && notDue[0] == false
         && distant[0] == true && distant[1] == true
