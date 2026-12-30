@@ -140,7 +140,7 @@ function testSmartWeatherDynamicMapping(logger as Test.Logger) as Boolean {
     var overcast = WeatherDisplayHelper.formatSmartWeatherLine(804, 20, null, now);
     var noTrans = WeatherDisplayHelper.formatSmartWeatherLine(800, 0, [2, now + 3 * 86400, 0], now);
     return mod.equals("MOD RAIN DRY 10H")
-        && clear.equals("CLEAR RAIN 2H")
+        && clear.equals("CLEAR RAIN 120M")
         && overcast.equals("OVERCAST CLOUDS")
         && noTrans.equals("CLEAR");
 }
@@ -255,4 +255,24 @@ function testTomorrowRainRangeCap15(logger as Test.Logger) as Boolean {
     return range.equals("TMRW RAIN 5-9AM") && range.length() == 15
         && cross.equals("TMRW RAIN 11AM")
         && longRange.equals("TMRW RAIN 12PM") && longRange.length() <= 15;
+}
+
+(:test)
+function testSmartWeatherMinuteCaps(logger as Test.Logger) as Boolean {
+    var now = 100000;
+    var dry45 = WeatherDisplayHelper.formatSmartWeatherLine(500, 14, [1, now + 45 * 60, 0], now);
+    var rain30 = WeatherDisplayHelper.formatSmartWeatherLine(800, 0, [0, now + 30 * 60, 80], now);
+    var dry90 = WeatherDisplayHelper.formatSmartWeatherLine(501, 3, [1, now + 90 * 60, 0], now);
+    var rain120 = WeatherDisplayHelper.formatSmartWeatherLine(802, 1, [0, now + 120 * 60, 80], now);
+    var snow45 = WeatherDisplayHelper.formatSmartWeatherLine(601, 4, [1, now + 45 * 60, 0], now);
+    var ids = [200, 300, 500, 501, 502, 511, 520, 600, 601, 602, 701, 711, 721, 741, 800, 801, 802, 803, 804];
+    for (var i = 0; i < ids.size(); i++) {
+        var line = WeatherDisplayHelper.formatSmartWeatherLine(ids[i], 53, [1, now + 120 * 60, 0], now);
+        if (line.length() > 17) { return false; }
+    }
+    return dry45.equals("LT RAIN DRY 45M")
+        && rain30.equals("CLEAR RAIN 30M")
+        && dry90.equals("RAIN DRY 90M")
+        && rain120.equals("SCAT RAIN 120M")
+        && snow45.equals("SNOW DRY 45M");
 }

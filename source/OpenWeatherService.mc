@@ -23,6 +23,14 @@ class OpenWeatherService {
     hidden var _oneCallLastT as Number = 0;
     hidden var _oneCallNextStart as Number = 0;
     hidden var _oneCallNextCnt as Number = 10;
+    hidden var _refineEntries as Array<Dictionary> = [] as Array<Dictionary>;
+    hidden var _refineStart as Number = 0;
+    hidden var _refineNeeded as Number = 0;
+    hidden var _refinePage as Number = 0;
+    hidden var _refineLastT as Number = 0;
+    hidden var _refineNextStart as Number = 0;
+    hidden var _refineNextCnt as Number = 10;
+    hidden var _hourlyRainResult as Array? = null;
 
     function initialize() {}
 
@@ -110,6 +118,13 @@ class OpenWeatherService {
     // caller falls back to the legacy 3h forecast.
     static function parseOneCallPage(data as Dictionary, expectedStart as Number,
             lastDt as Number, maxEntries as Number) as Array {
+        return parseOneCallPageStep(data, expectedStart, lastDt, maxEntries,
+            3600, "1h");
+    }
+
+    static function parseOneCallPageStep(data as Dictionary, expectedStart as Number,
+            lastDt as Number, maxEntries as Number, stepSec as Number,
+            segment as String) as Array {
         var fail = [false, [] as Array<Dictionary>, 0, 0, lastDt] as Array;
         var list = data.get("data") as Array?;
         if (list == null || list.size() == 0) { return fail; }
@@ -126,7 +141,7 @@ class OpenWeatherService {
             // First record may be current hour or next hour if start is
             // rounded by the API; after that slots must be contiguous.
             if (last == 0 && entries.size() == 0) {
-                if (dt < expectedStart || dt > expectedStart + 3600) { return fail; }
+                if (dt < expectedStart || dt > expectedStart + stepSec) { return fail; }
                 expected = dt;
             }
             if (dt != expected) { return fail; }
@@ -167,16 +182,24 @@ class OpenWeatherService {
                 precip += ((snow as Dictionary).get("1h") as Numeric).toFloat();
             }
             if (precip > 0.0f) { tmp["precipitationAmount"] = precip; }
+            var wet = precip > 0.0f;
+            if (tmp.get("precipitationChance") != null
+                    && (tmp.get("precipitationChance") as Number) >= 50) { wet = true; }
+            if (tmp.get("owmConditionId") != null) {
+                var oid = tmp.get("owmConditionId") as Number;
+                if (oid >= 200 && oid < 700) { wet = true; }
+            }
+            tmp["wet"] = wet ? 1 : 0;
             entries.add(tmp);
             last = dt;
-            expected = dt + 3600;
+            expected = dt + stepSec;
         }
         if (entries.size() == 0) { return fail; }
         var nextStart = 0;
         var nextCnt = 0;
         var next = data.get("next") as String?;
         if (next != null) {
-            var parsed = parseOneCallNext(next as String);
+            var parsed = parseOneCallNextSegment(next as String, segment);
             nextStart = parsed[0] as Number;
             nextCnt = parsed[1] as Number;
             // A next link must advance exactly to the next needed slot.
@@ -187,7 +210,12 @@ class OpenWeatherService {
 
     // [start, cnt] from an official next URL, [0,0] if absent/invalid.
     static function parseOneCallNext(url as String) as Array {
-        var prefix = "https://api.openweathermap.org/data/4.0/onecall/timeline/1h?";
+        return parseOneCallNextSegment(url, "1h");
+    }
+
+    static function parseOneCallNextSegment(url as String, segment as String) as Array {
+        var prefix = "https://api.openweathermap.org/data/4.0/onecall/timeline/"
+            + segment + "?";
         if (url.length() <= prefix.length()
                 || !url.substring(0, prefix.length()).equals(prefix)) {
             return [0, 0] as Array;
@@ -214,6 +242,47 @@ class OpenWeatherService {
         return seen ? value : 0;
     }
 
+    // First wet/dry transition from parsed One Call entries, or null.
+    // Wet includes rain and snow condition ids, precip amount, pop>=50.
+    static function transitionFromEntries(entries as Array,
+            todayEnd as Number) as Array? {
+        var startWet = null as Boolean?;
+        for (var i = 0; i < entries.size(); i++) {
+            var e = entries[i] as Dictionary;
+            var t = e.get("forecastTime") as Number?;
+            if (t == null) { continue; }
+            if (todayEnd != 0 && (t as Number) >= todayEnd) { break; }
+            var wet = false;
+            if (e.get("wet") != null) {
+                wet = (e.get("wet") as Number) == 1;
+            } else if (e.get("precipitationChance") != null) {
+                wet = (e.get("precipitationChance") as Number) >= 50;
+            }
+            if (startWet == null) { startWet = wet; continue; }
+            if (wet != (startWet as Boolean)) {
+                var pop = e.get("precipitationChance");
+                return [wet ? 0 : 1, t as Number,
+                    pop == null ? 0 : pop as Number] as Array;
+            }
+        }
+        return null;
+    }
+
+    static function shouldRefine15(transition as Array?, now as Number) as Boolean {
+        if (transition == null) { return false; }
+        var kind = transition[0] as Number;
+        var at = transition[1] as Number;
+        return (kind == 0 || kind == 1) && at > now && at - now <= 7200;
+    }
+
+    static function refineSlotCount(now as Number, transitionAt as Number) as Number {
+        var start = (now / 900) * 900;
+        var count = ((transitionAt + 900 - start) / 900) + 1;
+        if (count < 2) { count = 2; }
+        if (count > 10) { count = 10; }
+        return count;
+    }
+
     function onOneCallResponse(responseCode as Number, data as Dictionary?) as Void {
         if (responseCode != 200 || data == null) { fetchLegacyForecast(); return; }
         var remaining = _oneCallNeeded - _oneCallEntries.size();
@@ -235,6 +304,97 @@ class OpenWeatherService {
 
     hidden function finishOneCall() as Void {
         if (_oneCallEntries.size() < _oneCallNeeded) { fetchLegacyForecast(); return; }
+        var schedule = FetchPolicy.currentSchedule();
+        var todayEnd = 0;
+        if (schedule != null) {
+            todayEnd = FetchPolicy.todaySleepStart(Time.now().value(),
+                System.getClockTime().timeZoneOffset, schedule[0] as Number);
+        }
+        _hourlyRainResult = transitionFromEntries(_oneCallEntries, todayEnd);
+        if (_hourlyRainResult == null && RainForecast.isEnabled()) {
+            var rf = new RainForecast();
+            for (var i = 0; i < _oneCallEntries.size(); i++) {
+                var t = _oneCallEntries[i].get("forecastTime") as Number;
+                var pop = _oneCallEntries[i].get("precipitationChance");
+                if (pop != null && (todayEnd == 0 || t < todayEnd)) {
+                    if (rf.feed(t, pop as Number)) { break; }
+                }
+            }
+            _hourlyRainResult = rf.resultWithSlot(3600);
+        }
+        var now = Time.now().value();
+        if (RainForecast.isEnabled() && shouldRefine15(_hourlyRainResult, now)) {
+            _refineEntries = [] as Array<Dictionary>;
+            _refinePage = 0;
+            _refineLastT = 0;
+            _refineStart = (now / 900) * 900;
+            _refineNextStart = _refineStart;
+            _refineNeeded = refineSlotCount(now,
+                (_hourlyRainResult as Array)[1] as Number);
+            _refineNextCnt = _refineNeeded;
+            fetchRefinePage();
+            return;
+        }
+        storeOneCall(_hourlyRainResult);
+    }
+
+    // Conditional 15min refinement, one small page normally (<=10
+    // records, max 2 pages). Every page reserves against 500/day cap.
+    // Failure or cap keeps hourly result; no retry loop.
+    hidden function fetchRefinePage() as Void {
+        var remaining = _refineNeeded - _refineEntries.size();
+        if (remaining <= 0) { finishRefine(); return; }
+        if (_refinePage >= 2) { storeOneCall(_hourlyRainResult); return; }
+        if (!reserveOneCall()) { storeOneCall(_hourlyRainResult); return; }
+        var cnt = _refineNextCnt;
+        if (cnt > remaining) { cnt = remaining; }
+        if (cnt > 10) { cnt = 10; }
+        if (cnt <= 0) { cnt = remaining < 10 ? remaining : 10; }
+        Communications.makeWebRequest(
+            "https://api.openweathermap.org/data/4.0/onecall/timeline/15min",
+            { "lat" => _lat, "lon" => _lon, "appid" => _apiKey,
+              "units" => "metric", "start" => _refineNextStart,
+              "cnt" => cnt },
+            { :method => Communications.HTTP_REQUEST_METHOD_GET,
+              :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON },
+            method(:onRefineResponse)
+        );
+    }
+
+    function onRefineResponse(responseCode as Number, data as Dictionary?) as Void {
+        if (responseCode != 200 || data == null) {
+            storeOneCall(_hourlyRainResult); return;
+        }
+        var remaining = _refineNeeded - _refineEntries.size();
+        var expected = (_refineLastT == 0) ? _refineStart : _refineLastT + 900;
+        var parsed = parseOneCallPageStep(data as Dictionary, expected,
+            _refineLastT, remaining, 900, "15min");
+        if (!(parsed[0] as Boolean)) { storeOneCall(_hourlyRainResult); return; }
+        var entries = parsed[1] as Array<Dictionary>;
+        for (var i = 0; i < entries.size(); i++) { _refineEntries.add(entries[i]); }
+        _refineLastT = parsed[4] as Number;
+        _refinePage++;
+        if (_refineEntries.size() >= _refineNeeded) { finishRefine(); return; }
+        var nextStart = parsed[2] as Number;
+        if (nextStart == 0) { storeOneCall(_hourlyRainResult); return; }
+        _refineNextStart = nextStart;
+        _refineNextCnt = parsed[3] as Number;
+        fetchRefinePage();
+    }
+
+    hidden function finishRefine() as Void {
+        var refined = transitionFromEntries(_refineEntries, 0);
+        // Accept only a transition in the approved 2h window, with
+        // one slot tolerance for the hourly boundary.
+        if (refined != null
+                && (refined[1] as Number) <= Time.now().value() + 7200 + 900) {
+            storeOneCall(refined);
+        } else {
+            storeOneCall(_hourlyRainResult);
+        }
+    }
+
+    hidden function storeOneCall(rainResult as Array?) as Void {
         var hf = [] as Array<Dictionary>;
         var high = null as Number?; var low = null as Number?;
         for (var i = 0; i < _oneCallEntries.size(); i++) {
@@ -254,17 +414,8 @@ class OpenWeatherService {
             todayEnd = FetchPolicy.todaySleepStart(Time.now().value(),
                 System.getClockTime().timeZoneOffset, schedule[0] as Number);
         }
-        if (RainForecast.isEnabled()) {
-            var rf = new RainForecast(); var decided = false;
-            for (var i = 0; i < _oneCallEntries.size() && !decided; i++) {
-                var t = _oneCallEntries[i].get("forecastTime") as Number;
-                var pop = _oneCallEntries[i].get("precipitationChance");
-                if (pop != null && (todayEnd == 0 || t < todayEnd)) {
-                    decided = rf.feed(t, pop as Number);
-                } else if (todayEnd != 0 && t >= todayEnd) { decided = true; }
-            }
-            var res = rf.resultWithSlot(3600);
-            if (res != null) { Application.Storage.setValue("rain_forecast", res); }
+        if (RainForecast.isEnabled() && rainResult != null) {
+            Application.Storage.setValue("rain_forecast", rainResult);
         }
         if (RainForecast.isSmartTomorrowEnabled()) {
             var now = Time.now().value(); var tz = System.getClockTime().timeZoneOffset;

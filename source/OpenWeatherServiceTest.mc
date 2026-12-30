@@ -182,3 +182,52 @@ function testOneCallNextHourFirstSlot(logger as Test.Logger) as Boolean {
     return OpenWeatherService.parseOneCallPage(page, start, 0, 10)[0] == true
         && OpenWeatherService.parseOneCallPage(late, start, 0, 10)[0] == false;
 }
+
+(:test)
+function testRefine15TriggerBoundaries(logger as Test.Logger) as Boolean {
+    var now = 1798617600;
+    return OpenWeatherService.shouldRefine15([1, now + 7200, 0], now)
+        && OpenWeatherService.shouldRefine15([0, now + 900, 80], now)
+        && !OpenWeatherService.shouldRefine15([1, now + 7201, 0], now)
+        && !OpenWeatherService.shouldRefine15([2, now + 3600, 0], now)
+        && !OpenWeatherService.shouldRefine15(null, now)
+        && OpenWeatherService.refineSlotCount(now, now + 7200) == 10
+        && OpenWeatherService.refineSlotCount(now + 60, now + 3600) == 6;
+}
+
+(:test)
+function testRefine15SnowTransitionAndFixture(logger as Test.Logger) as Boolean {
+    var start = 1798617600;
+    // Official 15min shape: data dt/temp/pop/weather/rain.1h/snow.1h,
+    // next fully prepared URL. Snow id counts wet even at pop 0.4.
+    var page = {"data" => [
+        {"dt" => start, "temp" => 1, "pop" => 0.4f,
+         "weather" => [{"id" => 601, "main" => "Snow"}],
+         "snow" => {"1h" => 1}},
+        {"dt" => start + 900, "temp" => 1, "pop" => 0.4f,
+         "weather" => [{"id" => 600, "main" => "Snow"}]},
+        {"dt" => start + 1800, "temp" => 2, "pop" => 0,
+         "weather" => [{"id" => 800, "main" => "Clear"}]}],
+        "next" => "https://api.openweathermap.org/data/4.0/onecall/timeline/15min?cnt=10&start=" + (start + 2700).toString() + "&appid=KEY"} as Dictionary;
+    var r = OpenWeatherService.parseOneCallPageStep(page, start, 0, 10, 900, "15min");
+    var entries = r[1] as Array;
+    var tr = OpenWeatherService.transitionFromEntries(entries, 0);
+    var badNext = {"data" => [{"dt" => start, "pop" => 0}],
+        "next" => "https://api.openweathermap.org/data/4.0/onecall/timeline/1h?cnt=10&start=" + (start + 900).toString()} as Dictionary;
+    return r[0] == true && entries.size() == 3
+        && (entries[0] as Dictionary)["wet"] == 1
+        && tr != null && tr[0] == 1 && tr[1] == start + 1800
+        && OpenWeatherService.parseOneCallPageStep(badNext, start, 0, 10, 900, "15min")[2] == 0;
+}
+
+(:test)
+function testRefine15RainStart(logger as Test.Logger) as Boolean {
+    var start = 1798617600;
+    var entries = [
+        {"forecastTime" => start, "wet" => 0, "precipitationChance" => 10},
+        {"forecastTime" => start + 900, "wet" => 0, "precipitationChance" => 20},
+        {"forecastTime" => start + 1800, "wet" => 1, "precipitationChance" => 80}
+    ] as Array;
+    var tr = OpenWeatherService.transitionFromEntries(entries, 0);
+    return tr != null && tr[0] == 0 && tr[1] == start + 1800 && tr[2] == 80;
+}

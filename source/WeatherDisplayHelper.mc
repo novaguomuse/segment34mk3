@@ -317,9 +317,10 @@ class WeatherDisplayHelper {
             var diff = (rain[1] as Number) - now;
             if ((kind == 0 || kind == 1) && diff > 0 && diff <= 24 * 3600) {
                 var dur = "";
-                if (diff < 3600) {
+                if (diff <= 7200) {
                     var mins = (diff + 30) / 60;
-                    dur = (mins >= 60) ? "1H" : mins.toString() + "M";
+                    if (mins < 1) { mins = 1; }
+                    dur = mins.toString() + "M";
                 } else {
                     dur = ((diff + 1800) / 3600).toString() + "H";
                 }
@@ -327,9 +328,25 @@ class WeatherDisplayHelper {
             }
         }
         var name = conditionName(owmId, condIdx, suffix.length() > 0);
+        if (name.length() + suffix.length() > 17) {
+            name = capShortName(name);
+        }
         var line = name + suffix;
         if (line.length() > 17) { line = line.substring(0, 17); }
         return line;
+    }
+
+    // Keep minute suffix inside 17 cap without truncating duration.
+    static function capShortName(name as String) as String {
+        if (name.equals("MOD RAIN") || name.equals("HVY RAIN")) { return "RAIN"; }
+        if (name.equals("LT SNOW") || name.equals("HVY SNOW")) { return "SNOW"; }
+        if (name.equals("FRZ RAIN")) { return "FRZ"; }
+        if (name.equals("SCAT CLD")) { return "SCAT"; }
+        if (name.equals("BRKN CLD")) { return "BRKN"; }
+        if (name.equals("FEW CLDS")) { return "FEW"; }
+        if (name.equals("OVERCAST")) { return "OVRCST"; }
+        if (name.length() > 7) { return name.substring(0, 7); }
+        return name;
     }
 
     // Dynamic condition names. Long form alone, short form with suffix.
