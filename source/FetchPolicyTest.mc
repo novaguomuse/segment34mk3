@@ -227,3 +227,21 @@ function testNearSlotCount(logger as Test.Logger) as Boolean {
         && FetchPolicy.nearSlotCount(midnight + 21 * 3600, tz, 22 * 3600, 7 * 3600) == 12
         && FetchPolicy.nearSlotCount(midnight, tz, -1, 7 * 3600) == 24;
 }
+
+(:test)
+function testTomorrowSnowWetByCondition(logger as Test.Logger) as Boolean {
+    var midnight = 1798617600;
+    var entries = [
+        {"forecastTime" => midnight + 30 * 3600, "precipitationChance" => 20,
+         "condition" => 16, "owmConditionId" => 600, "wet" => 1},
+        {"forecastTime" => midnight + 31 * 3600, "precipitationChance" => 20,
+         "condition" => 16, "owmConditionId" => 600, "wet" => 1},
+        {"forecastTime" => midnight + 32 * 3600, "precipitationChance" => 10,
+         "condition" => 0, "owmConditionId" => 800, "wet" => 0}
+    ] as Array;
+    var tomorrow = RainForecast.tomorrowFromEntriesInWindow(entries,
+        RainForecast.tomorrowWindowForSchedule(midnight + 15 * 3600,
+            -8 * 3600, 22 * 3600, 7 * 3600));
+    return tomorrow != null && (tomorrow as Array)[4] == midnight + 30 * 3600
+        && (tomorrow as Array)[6] == midnight + 32 * 3600;
+}

@@ -203,12 +203,14 @@ function testSmartWeatherTransitionBoundaries(logger as Test.Logger) as Boolean 
     var now = 100000;
     var mins = WeatherDisplayHelper.formatSmartWeatherLine(500, 14, [1, now + 45 * 60, 0], now);
     var at24 = WeatherDisplayHelper.formatSmartWeatherLine(800, 0, [0, now + 24 * 3600, 80], now);
-    var past24 = WeatherDisplayHelper.formatSmartWeatherLine(800, 0, [0, now + 24 * 3600 + 60, 80], now);
+    var past24 = WeatherDisplayHelper.formatSmartWeatherLine(800, 0, [0, now + 25 * 3600, 80], now);
+    var past40 = WeatherDisplayHelper.formatSmartWeatherLine(800, 0, [0, now + 41 * 3600, 80], now);
     var past = WeatherDisplayHelper.formatSmartWeatherLine(800, 0, [0, now - 60, 80], now);
     var fallback = WeatherDisplayHelper.formatSmartWeatherLine(null, 20, null, now);
     return mins.equals("LT RAIN DRY 45M")
         && at24.equals("CLEAR RAIN 24H")
-        && past24.equals("CLEAR")
+        && past24.equals("CLEAR RAIN 25H")
+        && past40.equals("CLEAR")
         && past.equals("CLEAR")
         && fallback.equals("OVERCAST CLOUDS");
 }

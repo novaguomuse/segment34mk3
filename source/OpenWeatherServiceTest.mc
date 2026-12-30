@@ -257,3 +257,77 @@ function testRefine15TransitionHourOnly(logger as Test.Logger) as Boolean {
         && dry[0] == 1 && dry[1] == start
         && none[0] == 0 && none[1] == start + 3600;
 }
+
+(:test)
+function testEveningMistRainTomorrowTransition(logger as Test.Logger) as Boolean {
+    // Dec 29 18:12 PST, mist/dry tonight, rain tomorrow 07:00.
+    // Near entries cover 12h to 06:00; stored tomorrow segment has 07:00.
+    var now = 1798596720;
+    var start = 1798596000;
+    var entries = [] as Array;
+    for (var i = 0; i < 12; i++) {
+        entries.add({"forecastTime" => start + i * 3600, "wet" => 0,
+            "precipitationChance" => 20});
+    }
+    var tomorrow = [1798617600, 0, 0, 80, start + 13 * 3600, 3, 0] as Array;
+    var tr = OpenWeatherService.resolveTransition(entries, tomorrow, null, now, 3600);
+    var line = WeatherDisplayHelper.formatSmartWeatherLine(701, 8, tr, now);
+    return tr != null && tr[0] == 0 && tr[1] == start + 13 * 3600
+        && line.equals("MIST RAIN 13H") && line.length() <= 17
+        && FetchPolicy.adaptiveForecastInterval(now, tr[1] as Number, 900) == 14400;
+}
+
+(:test)
+function testWetTonightDryTomorrowBeyondSleep(logger as Test.Logger) as Boolean {
+    var start = 1798596000;
+    var entries = [] as Array;
+    for (var i = 0; i < 20; i++) {
+        entries.add({"forecastTime" => start + i * 3600,
+            "wet" => i < 14 ? 1 : 0, "precipitationChance" => i < 14 ? 80 : 10});
+    }
+    var tr = OpenWeatherService.resolveTransition(entries, null, null, start, 3600);
+    var line = WeatherDisplayHelper.formatSmartWeatherLine(500, 14, tr, start);
+    return tr != null && tr[0] == 1 && tr[1] == start + 14 * 3600
+        && line.equals("LT RAIN DRY 14H");
+}
+
+(:test)
+function testNearFetchStoredTomorrowAndExisting(logger as Test.Logger) as Boolean {
+    var now = 1000000;
+    var dry = [] as Array;
+    var wet = [] as Array;
+    for (var i = 0; i < 12; i++) {
+        dry.add({"forecastTime" => now + i * 3600, "wet" => 0,
+            "precipitationChance" => 10});
+        wet.add({"forecastTime" => now + i * 3600, "wet" => 1,
+            "precipitationChance" => 80});
+    }
+    var tomorrow = [now, 0, 0, 90, now + 13 * 3600, 4, now + 15 * 3600] as Array;
+    var rain = OpenWeatherService.resolveTransition(dry, tomorrow, null, now, 3600);
+    var dryAt = OpenWeatherService.resolveTransition(wet, tomorrow, null, now, 3600);
+    // Existing full-horizon transition beyond near coverage wins over
+    // tomorrow segment (overnight precipitation before tomorrow window).
+    var overnight = OpenWeatherService.resolveTransition(
+        dry, tomorrow, [0, now + 12 * 3600 + 1800, 70] as Array, now, 3600);
+    // Existing transition inside near coverage but absent in new entries
+    // is stale and must not override stored tomorrow.
+    var stale = OpenWeatherService.resolveTransition(
+        dry, tomorrow, [0, now + 6 * 3600, 70] as Array, now, 3600);
+    return rain != null && rain[0] == 0 && rain[1] == now + 13 * 3600
+        && dryAt != null && dryAt[0] == 1 && dryAt[1] == now + 15 * 3600
+        && overnight != null && overnight[1] == now + 12 * 3600 + 1800
+        && stale != null && stale[1] == now + 13 * 3600;
+}
+
+(:test)
+function testNoTransitionFullHorizon(logger as Test.Logger) as Boolean {
+    var now = 1000000;
+    var entries = [] as Array;
+    for (var i = 0; i < 31; i++) {
+        entries.add({"forecastTime" => now + i * 3600, "wet" => 0,
+            "precipitationChance" => 10});
+    }
+    var tr = OpenWeatherService.resolveTransition(entries, null, null, now, 3600);
+    return tr != null && tr[0] == 2
+        && WeatherDisplayHelper.formatSmartWeatherLine(701, 8, tr, now).equals("MIST");
+}

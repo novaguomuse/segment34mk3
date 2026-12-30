@@ -280,19 +280,14 @@ class OpenWeatherService {
     // First wet/dry transition from parsed One Call entries, or null.
     // Wet includes rain and snow condition ids, precip amount, pop>=50.
     static function transitionFromEntries(entries as Array,
-            todayEnd as Number) as Array? {
+            horizonEnd as Number) as Array? {
         var startWet = null as Boolean?;
         for (var i = 0; i < entries.size(); i++) {
             var e = entries[i] as Dictionary;
             var t = e.get("forecastTime") as Number?;
             if (t == null) { continue; }
-            if (todayEnd != 0 && (t as Number) >= todayEnd) { break; }
-            var wet = false;
-            if (e.get("wet") != null) {
-                wet = (e.get("wet") as Number) == 1;
-            } else if (e.get("precipitationChance") != null) {
-                wet = (e.get("precipitationChance") as Number) >= 50;
-            }
+            if (horizonEnd != 0 && (t as Number) >= horizonEnd) { break; }
+            var wet = entryWet(e);
             if (startWet == null) { startWet = wet; continue; }
             if (wet != (startWet as Boolean)) {
                 var pop = e.get("precipitationChance");
@@ -301,6 +296,50 @@ class OpenWeatherService {
             }
         }
         return null;
+    }
+
+    static function entryWet(e as Dictionary) as Boolean {
+        if (e.get("wet") != null) { return (e.get("wet") as Number) == 1; }
+        if (e.get("owmConditionId") != null) {
+            var id = e.get("owmConditionId") as Number;
+            if (id >= 200 && id < 700) { return true; }
+        }
+        if (e.get("precipitationAmount") != null
+                && (e.get("precipitationAmount") as Float) > 0.0f) { return true; }
+        return e.get("precipitationChance") != null
+            && (e.get("precipitationChance") as Number) >= 50;
+    }
+
+    // Resolve Line2 transition through full fetched horizon. Near
+    // fetches may end before transition: preserve existing full-horizon
+    // transition beyond near coverage, else use stored tomorrow
+    // precipitation start/end. No sleep cutoff.
+    static function resolveTransition(entries as Array, tomorrow as Array?,
+            existing as Array?, now as Number, slotSec as Number) as Array? {
+        var found = transitionFromEntries(entries, 0);
+        if (found != null) { return found; }
+        if (entries.size() == 0) { return null; }
+        var first = entries[0] as Dictionary;
+        var startWet = entryWet(first);
+        var lastT = 0;
+        for (var i = 0; i < entries.size(); i++) {
+            var t = (entries[i] as Dictionary).get("forecastTime") as Number?;
+            if (t != null && (t as Number) > lastT) { lastT = t as Number; }
+        }
+        var wantKind = startWet ? 1 : 0;
+        if (existing != null && existing.size() >= 2
+                && (existing[0] as Number) == wantKind) {
+            var at = existing[1] as Number;
+            if (at > now && at > lastT) { return existing; }
+        }
+        if (tomorrow != null && tomorrow.size() >= 7) {
+            var at2 = (tomorrow[startWet ? 6 : 4] as Number);
+            if (at2 > now && at2 > lastT) {
+                var pop = startWet ? 0 : tomorrow[3] as Number;
+                return [wantKind, at2, pop] as Array;
+            }
+        }
+        return [startWet ? 3 : 2, lastT + slotSec, 0] as Array;
     }
 
     static function shouldRefine15(transition as Array?, now as Number) as Boolean {
@@ -362,24 +401,15 @@ class OpenWeatherService {
 
     hidden function finishOneCall() as Void {
         if (_oneCallEntries.size() < _oneCallNeeded) { fetchLegacyForecast(); return; }
-        var schedule = FetchPolicy.currentSchedule();
-        var todayEnd = 0;
-        if (schedule != null) {
-            todayEnd = FetchPolicy.todaySleepStart(Time.now().value(),
-                System.getClockTime().timeZoneOffset, schedule[0] as Number);
-        }
-        _hourlyRainResult = transitionFromEntries(_oneCallEntries, todayEnd);
-        if (_hourlyRainResult == null && RainForecast.isEnabled()) {
-            var rf = new RainForecast();
-            for (var i = 0; i < _oneCallEntries.size(); i++) {
-                var t = _oneCallEntries[i].get("forecastTime") as Number;
-                var pop = _oneCallEntries[i].get("precipitationChance");
-                if (pop != null && (todayEnd == 0 || t < todayEnd)) {
-                    if (rf.feed(t, pop as Number)) { break; }
-                }
-            }
-            _hourlyRainResult = rf.resultWithSlot(3600);
-        }
+        // Full horizon: scan through tomorrow sleep, no today-sleep
+        // cutoff. Near horizon: preserve stored tomorrow/existing
+        // transition beyond near coverage for Line2 suffix.
+        var tomorrow = _fullHorizon ? null
+            : Application.Storage.getValue("tomorrow_weather") as Array?;
+        var existing = _fullHorizon ? null
+            : Application.Storage.getValue("rain_forecast") as Array?;
+        _hourlyRainResult = resolveTransition(_oneCallEntries, tomorrow,
+            existing, Time.now().value(), 3600);
         var now = Time.now().value();
         if (RainForecast.isEnabled() && shouldRefine15(_hourlyRainResult, now)) {
             _refineEntries = [] as Array<Dictionary>;
@@ -470,11 +500,6 @@ class OpenWeatherService {
             low = Application.Storage.getValue("owm_forecast_low") as Number?;
         }
         var schedule = FetchPolicy.currentSchedule();
-        var todayEnd = 0;
-        if (schedule != null) {
-            todayEnd = FetchPolicy.todaySleepStart(Time.now().value(),
-                System.getClockTime().timeZoneOffset, schedule[0] as Number);
-        }
         if (RainForecast.isEnabled() && rainResult != null) {
             Application.Storage.setValue("rain_forecast", rainResult);
         }
@@ -721,6 +746,12 @@ class OpenWeatherService {
                 if (s3h != null) { precipMm += (s3h as Float).toFloat(); }
             }
             if (precipMm > 0.0f) { tmp["precipitationAmount"] = precipMm; }
+            var owmId = tmp.get("owmConditionId") as Number?;
+            var popPct = tmp.get("precipitationChance") as Number?;
+            tmp["wet"] = ((owmId != null && (owmId as Number) >= 200
+                    && (owmId as Number) < 700)
+                || precipMm > 0.0f
+                || (popPct != null && (popPct as Number) >= 50)) ? 1 : 0;
 
             allEntries.add(tmp);
             if (i < hfCount) { hf_data.add(tmp); }
@@ -728,55 +759,24 @@ class OpenWeatherService {
 
         Application.Storage.setValue("hourly_forecast", hf_data);
 
-        // Aggregate daily high/low across the first 8 forecast periods (24h),
-        // and feed all entries into RainForecast when enabled.
+        // Aggregate daily high/low across first 8 forecast periods.
         var dailyHigh = null as Number?;
         var dailyLow  = null as Number?;
-        var rf = RainForecast.isEnabled() ? new RainForecast() : null;
-        var rfDecided = false;
         var schedule = FetchPolicy.currentSchedule();
-        var todayEnd = 0;
-        if (schedule != null) {
-            todayEnd = FetchPolicy.todaySleepStart(Time.now().value(),
-                System.getClockTime().timeZoneOffset, schedule[0] as Number);
-        }
-        for (var i = 0; i < size; i++) {
+        for (var i = 0; i < size && i < 8; i++) {
             var entry = list[i] as Dictionary;
-            if (i < 8) {
-                var fMain = entry.get("main") as Dictionary?;
-                if (fMain != null) {
-                    var tMax = fMain.get("temp_max");
-                    var tMin = fMain.get("temp_min");
-                    if (tMax != null) {
-                        var v = Math.round(tMax as Float).toNumber();
-                        if (dailyHigh == null || v > (dailyHigh as Number)) { dailyHigh = v; }
-                    }
-                    if (tMin != null) {
-                        var v = Math.round(tMin as Float).toNumber();
-                        if (dailyLow == null || v < (dailyLow as Number)) { dailyLow = v; }
-                    }
+            var fMain = entry.get("main") as Dictionary?;
+            if (fMain != null) {
+                var tMax = fMain.get("temp_max");
+                var tMin = fMain.get("temp_min");
+                if (tMax != null) {
+                    var v = Math.round(tMax as Float).toNumber();
+                    if (dailyHigh == null || v > (dailyHigh as Number)) { dailyHigh = v; }
                 }
-            }
-            if (rf != null && !rfDecided) {
-                var dt = entry.get("dt");
-                var pop = entry.get("pop");
-                if (dt != null && pop != null) {
-                    // Today line only through today sleep start.
-                    if (todayEnd == 0 || (dt as Number) < todayEnd) {
-                        rfDecided = (rf as RainForecast).feed(dt as Number, Math.round((pop as Float) * 100).toNumber());
-                    } else {
-                        rfDecided = true;
-                    }
+                if (tMin != null) {
+                    var v2 = Math.round(tMin as Float).toNumber();
+                    if (dailyLow == null || v2 < (dailyLow as Number)) { dailyLow = v2; }
                 }
-            }
-            if (i >= 7 && (rf == null || rfDecided)) {
-                break;
-            }
-        }
-        if (rf != null) {
-            var rfRes = (rf as RainForecast).result();
-            if (rfRes != null) {
-                Application.Storage.setValue("rain_forecast", rfRes);
             }
         }
         if (dailyHigh != null) { Application.Storage.setValue("owm_forecast_high", dailyHigh); }
@@ -791,10 +791,10 @@ class OpenWeatherService {
             Application.Storage.setValue("current_conditions", cc);
         }
         Application.Storage.deleteValue("wx_error");
+        var now = Time.now().value();
+        var tz = System.getClockTime().timeZoneOffset;
+        var tomorrow = null as Array?;
         if (RainForecast.isSmartTomorrowEnabled()) {
-            var now = Time.now().value();
-            var tz = System.getClockTime().timeZoneOffset;
-            var tomorrow = null as Array?;
             if (schedule != null) {
                 tomorrow = RainForecast.tomorrowFromEntriesInWindow(allEntries,
                     RainForecast.tomorrowWindowForSchedule(now, tz,
@@ -804,8 +804,19 @@ class OpenWeatherService {
             }
             if (tomorrow != null) {
                 Application.Storage.setValue("tomorrow_weather", tomorrow);
-                Application.Storage.setValue("owm_tomorrow_last_update",
-                    Time.now().value());
+                Application.Storage.setValue("owm_tomorrow_last_update", now);
+            }
+        }
+        if (RainForecast.isEnabled()) {
+            // Full legacy horizon, no today-sleep cutoff. Stored
+            // tomorrow/existing only beyond fetched coverage.
+            var storedTomorrow = tomorrow != null ? tomorrow
+                : Application.Storage.getValue("tomorrow_weather") as Array?;
+            var existing = Application.Storage.getValue("rain_forecast") as Array?;
+            var rfRes = resolveTransition(allEntries, storedTomorrow,
+                existing, now, 10800);
+            if (rfRes != null) {
+                Application.Storage.setValue("rain_forecast", rfRes);
             }
         }
         Application.Storage.setValue("owm_forecast_last_update",

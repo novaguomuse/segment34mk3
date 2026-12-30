@@ -105,14 +105,22 @@ class RainForecast {
             if (e.get("precipitationChance") != null) {
                 pop = e.get("precipitationChance") as Number;
             }
-            if (pop >= maxPop) {
-                maxPop = pop;
+            var wet = pop >= THRESHOLD;
+            if (e.get("wet") != null && (e.get("wet") as Number) == 1) { wet = true; }
+            if (e.get("owmConditionId") != null) {
+                var oid = e.get("owmConditionId") as Number;
+                if (oid >= 200 && oid < 700) { wet = true; }
+            }
+            if (e.get("precipitationAmount") != null
+                    && (e.get("precipitationAmount") as Float) > 0.0f) { wet = true; }
+            if (pop >= maxPop || (wet && rainStart == 0)) {
+                if (pop > maxPop) { maxPop = pop; }
                 if (e.get("condition") != null) {
                     condition = e.get("condition") as Number;
                 }
             }
-            if (rainStart == 0 && pop >= THRESHOLD) { rainStart = time; }
-            if (rainStart > 0 && rainEnd == 0 && time > rainStart && pop < THRESHOLD) {
+            if (rainStart == 0 && wet) { rainStart = time; }
+            if (rainStart > 0 && rainEnd == 0 && time > rainStart && !wet) {
                 rainEnd = time;
             }
         }

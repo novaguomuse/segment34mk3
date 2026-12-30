@@ -31,6 +31,9 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
+### v1.0.8 (pending, unreleased)
+- Fix smart weather today suffix after evening: precipitation transition scans full horizon beyond tonight sleep, near fetches preserve stored tomorrow transition, example `MIST RAIN 13H`.
+
 ### v1.0.7
 - Weather optimizations: adaptive forecast interval, tomorrow segment every 4 hours, current weather hourly, visual-only settings save does not force forecast.
 - Display optimizations: Body Battery/recovery/stress every 1 minute, date/sunrise/sunset every 1 hour, skip hidden work.
