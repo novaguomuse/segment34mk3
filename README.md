@@ -31,7 +31,7 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
-### v1.0.11 (pending, unreleased)
+### v1.0.11
 - Comprehensive Line1/Line2 blank QA: earliest valid transition within 48h, unified wet state (wet flag/amount/condition), error no longer overrides cached line, 15-min refinement cannot store past transition, up to 8 transitions, tomorrow freshness/coverage validation, condition indices 24-53 named, wake-before-01:00 sleep resume, recovery throttle expiry, dead-end rescheduling, settings-save/onShow/background crash guards with safe property types.
 
 ### v1.0.10
