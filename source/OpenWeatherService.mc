@@ -371,20 +371,26 @@ class OpenWeatherService {
             var t = (entries[i] as Dictionary).get("forecastTime") as Number?;
             if (t != null && (t as Number) > lastT) { lastT = t as Number; }
         }
-        var wantKind = startWet ? 1 : 0;
-        if (existing != null && existing.size() >= 2
+        var wantKind = 0;
+        if (startWet) { wantKind = 1; }
+        if (existing != null && existing.size() >= 3
                 && (existing[0] as Number) == wantKind) {
             var at = existing[1] as Number;
-            if (at > now && at > lastT) { return existing; }
+            if (at > now && at > lastT) {
+                return [wantKind, at, existing[2] as Number] as Array;
+            }
         }
         if (tomorrow != null && tomorrow.size() >= 7) {
-            var at2 = (tomorrow[startWet ? 6 : 4] as Number);
+            var at2 = tomorrow[4] as Number;
+            var pop = tomorrow[3] as Number;
+            if (startWet) { at2 = tomorrow[6] as Number; pop = 0; }
             if (at2 > now && at2 > lastT) {
-                var pop = startWet ? 0 : tomorrow[3] as Number;
                 return [wantKind, at2, pop] as Array;
             }
         }
-        return [startWet ? 3 : 2, lastT + slotSec, 0] as Array;
+        var undecided = 2;
+        if (startWet) { undecided = 3; }
+        return [undecided, lastT + slotSec, 0] as Array;
     }
 
     static function shouldRefine15(transition as Array?, now as Number) as Boolean {
