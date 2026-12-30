@@ -358,7 +358,7 @@ class OpenWeatherService {
 
     // First wet/dry transition from parsed One Call entries, or null.
     // Wet includes rain and snow condition ids, precip amount, pop>=50.
-    static function transitionFromEntries(entries as Array,
+    static function transitionFromEntries(entries as Array<Dictionary>,
             horizonEnd as Number) as Array? {
         var startWet = null as Boolean?;
         for (var i = 0; i < entries.size(); i++) {
@@ -393,7 +393,7 @@ class OpenWeatherService {
     // fetches may end before transition: preserve existing full-horizon
     // transition beyond near coverage, else use stored tomorrow
     // precipitation start/end. No sleep cutoff.
-    static function resolveTransition(entries as Array, tomorrow as Array?,
+    static function resolveTransition(entries as Array<Dictionary>, tomorrow as Array?,
             existing as Array?, now as Number, slotSec as Number) as Array? {
         var found = transitionFromEntries(entries, 0);
         if (found != null) { return found; }
@@ -438,7 +438,7 @@ class OpenWeatherService {
 
     // First 15min slot flipped from hourly start state. No flip in
     // transition hour means transition remains at hourly boundary.
-    static function refinedTransition(entries as Array,
+    static function refinedTransition(entries as Array<Dictionary>,
             hourly as Array) as Array {
         var kind = hourly[0] as Number;
         var startWet = kind == 1;

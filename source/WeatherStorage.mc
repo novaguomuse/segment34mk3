@@ -158,13 +158,9 @@ class WeatherStorage {
 
     // Invariant: Line2 first-part condition comes from current
     // endpoint whenever available, never stale hourly slot.
-    // Returns [owmConditionId, condition].
-    static function chooseCondition(ccId as Number?, ccCondition as Number?,
-            slotId as Number?, slotCondition as Number?) as Array {
-        if (ccId != null || ccCondition != null) {
-            return [ccId, ccCondition] as Array;
-        }
-        return [slotId, slotCondition] as Array;
+    static function chooseConditionId(ccId as Number?,
+            slotId as Number?) as Number? {
+        return ccId != null ? ccId : slotId;
     }
 
     function read() as StoredWeather {
@@ -238,13 +234,12 @@ class WeatherStorage {
                 }
             }
             if(bestEntry != null) {
-                var chosen = chooseCondition(
+                ret.owmConditionId = chooseConditionId(
                     cc_data.get("owmConditionId") as Number?,
-                    cc_data.get("condition") as Number?,
-                    bestEntry.get("owmConditionId") as Number?,
-                    bestEntry.get("condition") as Number?);
-                ret.owmConditionId = chosen[0] as Number;
-                ret.condition = chosen[1] as Number;
+                    bestEntry.get("owmConditionId") as Number?);
+                ret.condition = cc_data.get("condition") != null
+                    ? cc_data.get("condition") as Number
+                    : bestEntry.get("condition") as Number;
                 ret.temperature = cc_data.get("temperature") != null
                     ? cc_data.get("temperature") as Number
                     : bestEntry.get("temperature") as Number;

@@ -273,12 +273,9 @@ function checkFetchPlanIndependentCurrentForecast() as Boolean {
 
 function checkCurrentConditionWinsOverHourlySlot() as Boolean {
     var now = 1798596900;
-    var chosen = WeatherStorage.chooseCondition(500, 14, 701, 8);
+    var chosenId = WeatherStorage.chooseConditionId(500, 701);
     var line = WeatherDisplayHelper.formatSmartWeatherLine(
-        chosen[0] as Number, chosen[1] as Number,
-        [1, now + 10 * 3600, 0] as Array, now);
-    var slotOnly = WeatherStorage.chooseCondition(null, null, 701, 8);
-    return chosen[0] == 500 && chosen[1] == 14
-        && line.equals("LT RAIN DRY 10H")
-        && slotOnly[0] == 701;
+        chosenId, 14, [1, now + 10 * 3600, 0] as Array, now);
+    return chosenId == 500 && line.equals("LT RAIN DRY 10H")
+        && WeatherStorage.chooseConditionId(null, 701) == 701;
 }
