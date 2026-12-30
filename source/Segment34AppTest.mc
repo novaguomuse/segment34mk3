@@ -69,3 +69,13 @@ function testVisualSettingsSaveKeepsSchedule(logger as Test.Logger) as Boolean {
     Background.deleteTemporalEvent();
     return ok;
 }
+
+(:test)
+function testSafePropertyGetters(logger as Test.Logger) as Boolean {
+    return Segment34App.safeNumber(1, 0) == 1
+        && Segment34App.safeNumber(null, 0) == 0
+        && Segment34App.safeNumber("1", 0) == 0
+        && Segment34App.safeString("x").equals("x")
+        && Segment34App.safeString(null).equals("")
+        && Segment34App.safeString(1).equals("");
+}

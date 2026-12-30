@@ -13,19 +13,30 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
     }
 
     function onTemporalEvent() as Void {
+      try { onTemporalEventInner(); } catch (e) {
+        try {
+            Background.registerForTemporalEvent(
+                new Time.Moment(Time.now().value() + 900));
+        } catch (e2) {}
+      }
+    }
+
+    hidden function onTemporalEventInner() as Void {
         var resume = FetchPolicy.currentSleepResumeTime(Time.now().value());
         if (resume > 0) {
             Background.registerForTemporalEvent(new Time.Moment(resume));
             return;
         }
-        var weatherProvider = Application.Properties.getValue("weatherProvider") as Number;
+        var wpRaw = Application.Properties.getValue("weatherProvider");
+        var weatherProvider = wpRaw instanceof Number ? wpRaw as Number : 0;
 
         if (weatherProvider != 1 && weatherProvider != 2) { return; }
 
         // OWM requires an API key; Open-Meteo does not.
         var apiKey = "" as String;
         if (weatherProvider == 1) {
-            apiKey = Application.Properties.getValue("owmApiKey") as String;
+            var keyRaw = Application.Properties.getValue("owmApiKey");
+            apiKey = keyRaw instanceof String ? keyRaw as String : "";
             if (apiKey.length() == 0) { Background.registerForTemporalEvent(new Time.Moment(Time.now().value() + 900)); return; }
         }
 
@@ -35,7 +46,8 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
         var lon = 0.0f;
         var hasLocation = false;
 
-        var locationOverride = Application.Properties.getValue("owmLocationOverride") as String;
+        var locRaw = Application.Properties.getValue("owmLocationOverride");
+        var locationOverride = locRaw instanceof String ? locRaw as String : "";
         if (locationOverride != null && locationOverride.length() > 0) {
             var commaPos = locationOverride.find(",");
             if (commaPos != null && commaPos > 0) {

@@ -1001,7 +1001,7 @@ class Segment34View extends WatchUi.WatchFace {
         // Wake/face-switch recovery: recheck due plan so stale
         // current, wrong-day tomorrow, or missing transition
         // schedules earliest fetch instead of waiting cadence.
-        getApp().updateTemporalEvent();
+        try { getApp().updateTemporalEvent(); } catch (e) {}
         lastUpdate = null;
         lastSlowUpdate = null;
     }
@@ -1030,12 +1030,17 @@ class Segment34View extends WatchUi.WatchFace {
     }
 
     function onSettingsChanged() as Void {
+      try {
         weatherStorage.invalidate();
         dataHelper.invalidateMinuteCache();
         reloadSettings();
         lastUpdate = null;
         lastSlowUpdate = null;
         WatchUi.requestUpdate();
+      } catch (e) {
+        lastUpdate = null;
+        lastSlowUpdate = null;
+      }
     }
 
     public function forceDataRefresh() as Void {

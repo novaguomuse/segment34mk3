@@ -54,24 +54,34 @@ class Segment34App extends Application.AppBase {
             + format1 + "|" + format2;
     }
 
+    static function safeNumber(v as Object?, fallback as Number) as Number {
+        return v instanceof Number ? v as Number : fallback;
+    }
+    static function safeString(v as Object?) as String {
+        return v instanceof String ? v as String : "";
+    }
+
     hidden function currentWeatherSignature() as String {
-        var format1 = Application.Properties.getValue("weatherFormat1") as String?;
-        var format2 = Application.Properties.getValue("weatherFormat2") as String?;
-        var location = Application.Properties.getValue("owmLocationOverride") as String?;
-        var apiKey = Application.Properties.getValue("owmApiKey") as String?;
         return weatherSettingsSignature(
-            Application.Properties.getValue("weatherProvider") as Number,
-            apiKey == null ? "" : (apiKey as String),
-            location == null ? "" : (location as String),
-            Application.Properties.getValue("weatherLine1Shows") as Number,
-            Application.Properties.getValue("weatherLine2Shows") as Number,
-            Application.Properties.getValue("dateFieldShows") as Number,
-            Application.Properties.getValue("aodFieldShows") as Number,
-            format1 == null ? "" : (format1 as String),
-            format2 == null ? "" : (format2 as String));
+            safeNumber(Application.Properties.getValue("weatherProvider"), 0),
+            safeString(Application.Properties.getValue("owmApiKey")),
+            safeString(Application.Properties.getValue("owmLocationOverride")),
+            safeNumber(Application.Properties.getValue("weatherLine1Shows"), -2),
+            safeNumber(Application.Properties.getValue("weatherLine2Shows"), -2),
+            safeNumber(Application.Properties.getValue("dateFieldShows"), -2),
+            safeNumber(Application.Properties.getValue("aodFieldShows"), -2),
+            safeString(Application.Properties.getValue("weatherFormat1")),
+            safeString(Application.Properties.getValue("weatherFormat2")));
     }
 
     function onSettingsChanged() as Void {
+      try { onSettingsChangedInner(); } catch (e) {
+        try { scheduleEarliestFetch(); } catch (e2) {}
+        try { if (mView != null) { mView.onSettingsChanged(); } } catch (e3) {}
+      }
+    }
+
+    hidden function onSettingsChangedInner() as Void {
         // Force a fetch only when weather-relevant settings changed
         // (provider, key, location, weather lines/formats). Visual-only
         // saves keep the existing schedule and cached forecast.
@@ -112,7 +122,7 @@ class Segment34App extends Application.AppBase {
     }
 
     hidden function scheduleEarliestFetch() as Void {
-        var provider = (Application.Properties.getValue("weatherProvider") as Number);
+        var provider = safeNumber(Application.Properties.getValue("weatherProvider"), 0);
         if (provider != 1 && provider != 2) {
             Background.deleteTemporalEvent();
             return;
@@ -136,7 +146,7 @@ class Segment34App extends Application.AppBase {
     }
 
     function updateTemporalEvent() as Void {
-        var provider = (Application.Properties.getValue("weatherProvider") as Number);
+        var provider = safeNumber(Application.Properties.getValue("weatherProvider"), 0);
         if (provider == 1) {
             var now = Time.now().value();
             var lastCurrent = Application.Storage.getValue("wx_last_update") as Number?;
