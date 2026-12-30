@@ -7,14 +7,16 @@ import Toybox.UserProfile;
 
 (:background)
 class FetchPolicy {
-    // Current weather is hourly (optimization 3): feels-like and
-    // condition refresh with the forecast cycle, not every configured
-    // 15 minutes. A configured interval longer than an hour still wins.
-    // Clear/no-precipitation and low-battery rules are subsumed by the
-    // hourly floor; parameters kept for call-site clarity/tests.
+    // Current weather at configured/effective interval (Christopher
+    // 15 min), independent of adaptive forecast. Clear/no-precipitation
+    // or low battery stretches current to hourly; non-clear respects
+    // configured. Never shorten configured longer than hourly.
     static function effectiveInterval(configured as Number, battery as Float,
             charging as Boolean, condition as Number, rainWithin24h as Boolean) as Number {
-        return configured > 3600 ? configured : 3600;
+        var hourly = configured > 3600 ? configured : 3600;
+        if (!charging && battery <= 20.0f) { return hourly; }
+        if (condition == 0 && !rainWithin24h) { return hourly; }
+        return configured;
     }
 
     // Adaptive forecast interval from the next precipitation transition
@@ -87,6 +89,57 @@ class FetchPolicy {
         var until = transitionAt > 0 ? transitionAt - now : 0;
         var full = !tomorrowFresh || transitionAt <= 0 || until > 21600;
         return [true, full] as Array;
+    }
+
+
+    static function tomorrowSegmentFresh(now as Number) as Boolean {
+        if (!RainForecast.isSmartTomorrowEnabled()) { return true; }
+        var storedAt = Application.Storage.getValue(
+            "owm_tomorrow_last_update") as Number?;
+        if (storedAt == null || now - (storedAt as Number) >= 14400) {
+            return false;
+        }
+        var tomorrow = Application.Storage.getValue("tomorrow_weather") as Array?;
+        if (tomorrow == null || tomorrow.size() < 1) { return false; }
+        var tz = System.getClockTime().timeZoneOffset;
+        var schedule = currentSchedule();
+        var window = (schedule == null)
+            ? RainForecast.tomorrowWindow(now, tz)
+            : RainForecast.tomorrowWindowForSchedule(now, tz,
+                schedule[0] as Number, schedule[1] as Number);
+        return (tomorrow[0] as Number) == (window[0] as Number);
+    }
+
+    // Independent current/forecast due plan:
+    // [currentDue, forecastDue, fullHorizon, nextDelaySec].
+    // Current free endpoint at configured/effective interval,
+    // independent of adaptive forecast cadence up to 4h. Forecast
+    // only when adaptive plan due. nextDelay is time until whichever
+    // piece is due next (0 if either due now).
+    static function fetchPlan(now as Number, lastCurrent as Number,
+            lastForecast as Number, transitionAt as Number,
+            configured as Number, currentIntervalSec as Number,
+            tomorrowFresh as Boolean, force as Boolean) as Array {
+        var currentDue = force || lastCurrent <= 0 || now < lastCurrent
+            || now - lastCurrent >= currentIntervalSec;
+        var fPlan = forecastPlan(now, lastForecast, transitionAt,
+            configured, tomorrowFresh, force);
+        var forecastDue = fPlan[0] as Boolean;
+        var currentDueAt = lastCurrent <= 0 ? now
+            : lastCurrent + currentIntervalSec;
+        var forecastIntervalSec = adaptiveForecastInterval(
+            now, transitionAt, configured);
+        var forecastDueAt = lastForecast <= 0 ? now
+            : lastForecast + forecastIntervalSec;
+        var nextDelay = 0;
+        if (!currentDue && !forecastDue) {
+            var nextAt = currentDueAt < forecastDueAt
+                ? currentDueAt : forecastDueAt;
+            nextDelay = nextAt - now;
+            if (nextDelay < 0) { nextDelay = 0; }
+        }
+        return [currentDue, forecastDue, fPlan[1] as Boolean,
+            nextDelay] as Array;
     }
 
     // Near-segment hourly slots: through today sleep start, clamped

@@ -137,16 +137,29 @@ class Segment34App extends Application.AppBase {
 
     hidden function updateTemporalEvent() as Void {
         var provider = (Application.Properties.getValue("weatherProvider") as Number);
-        if (provider == 1 || provider == 2) {
+        if (provider == 1) {
+            var now = Time.now().value();
+            var lastCurrent = Application.Storage.getValue("wx_last_update") as Number?;
+            var lastForecast = Application.Storage.getValue(
+                "owm_forecast_last_update") as Number?;
+            var plan = FetchPolicy.fetchPlan(now,
+                lastCurrent == null ? 0 : (lastCurrent as Number),
+                lastForecast == null ? 0 : (lastForecast as Number),
+                FetchPolicy.nextTransitionAt(now),
+                FetchPolicy.configuredInterval(), FetchPolicy.currentInterval(),
+                FetchPolicy.tomorrowSegmentFresh(now), false);
+            if ((plan[0] as Boolean) || (plan[1] as Boolean)) {
+                scheduleEarliestFetch();
+            } else {
+                Background.registerForTemporalEvent(
+                    new Time.Moment(now + (plan[3] as Number)));
+            }
+        } else if (provider == 2) {
             var interval = FetchPolicy.currentInterval();
             var lastUpdate = Application.Storage.getValue("wx_last_update") as Number?;
             if (lastUpdate != null) {
-                // Anchor to the last successful update. Re-registering a
-                // Duration on every onStart() resets the phase and can push
-                // the next fetch out indefinitely.
                 var next = (lastUpdate as Number) + interval;
-                var now = Time.now().value();
-                if (next <= now) {
+                if (next <= Time.now().value()) {
                     scheduleEarliestFetch();
                 } else {
                     Background.registerForTemporalEvent(new Time.Moment(next));

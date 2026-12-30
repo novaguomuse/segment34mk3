@@ -18,7 +18,7 @@ Upstream store listing: https://apps.garmin.com/apps/7f69a012-cfba-4519-879c-92f
 - Conditional One Call 15-minute refinement when a precipitation transition is within 2 hours. Fetches only the transition hour, 4 records, 1 call.
 - One Call pages use `cnt=4` from measured payloads: cnt3 3,287B, cnt4 4,231B, cnt5 5,167B, cnt20 19,190B.
 - Code cap: 500 One Call calls per UTC day, counting every page. Fallback to free 3-hour forecast at cap or on One Call failure.
-- Adaptive fetch: no fetch during Garmin sleep schedule, resume 1 hour before wake; clear/no precipitation hourly; low battery at or below 20% hourly; forecast interval adapts to transition distance; current weather hourly.
+- Adaptive fetch: no fetch during Garmin sleep schedule, resume 1 hour before wake; clear/no precipitation hourly; low battery at or below 20% hourly; forecast interval adapts to transition distance; current weather at configured/effective interval independent of forecast.
 - Failure retry once after 5 minutes, then normal interval.
 - Display optimizations: Body Battery, recovery, and stress every 1 minute; date, sunrise, and sunset every 1 hour; hidden fields/icons/graphs skipped; heart rate every 5 seconds.
 - Personal defaults: plain black background, Persimmon/Cobalt/Icy day colors, orange night colors sunset to sunrise, large HH:MM, date and battery, feels-like and sunset on top, Body Battery/recovery/heart rate below, Body Battery and stress bars.
@@ -33,6 +33,7 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ### v1.0.8 (pending, unreleased)
 - Fix smart weather today suffix after evening: precipitation transition scans full horizon beyond tonight sleep, near fetches preserve stored tomorrow transition, example `MIST RAIN 13H`.
+- Line2 condition always from current endpoint when available, never stale hourly slot; current refreshed at configured interval (15 minutes non-clear) independent of adaptive forecast.
 
 ### v1.0.7
 - Weather optimizations: adaptive forecast interval, tomorrow segment every 4 hours, current weather hourly, visual-only settings save does not force forecast.

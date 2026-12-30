@@ -62,22 +62,36 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
             lon = (deg[1] as Decimal).toFloat();
         }
 
-        // Rate-limit: skip fetch if data is fresh and location hasn't changed.
+        // Independent due plan: current configured, forecast adaptive.
+        // Either due runs; neither reschedules to next due piece.
         var now = Time.now().value();
-        var lastUpdate = Application.Storage.getValue("wx_last_update") as Number?;
-        var interval = FetchPolicy.currentInterval();
         var moved = locationChangedSignificantly(lat, lon);
-        if (lastUpdate != null && now - lastUpdate < interval && !moved) {
-            // Reschedule for when the interval actually expires instead of
-            // waiting another full Duration period.
-            Background.registerForTemporalEvent(new Time.Moment((lastUpdate as Number) + interval));
-            return;
-        }
-
         if (weatherProvider == 1) {
+            var lastCurrent = Application.Storage.getValue("wx_last_update") as Number?;
+            var lastForecast = Application.Storage.getValue(
+                "owm_forecast_last_update") as Number?;
+            var plan = FetchPolicy.fetchPlan(now,
+                lastCurrent == null ? 0 : (lastCurrent as Number),
+                lastForecast == null ? 0 : (lastForecast as Number),
+                FetchPolicy.nextTransitionAt(now),
+                FetchPolicy.configuredInterval(), FetchPolicy.currentInterval(),
+                FetchPolicy.tomorrowSegmentFresh(now), moved);
+            if (!(plan[0] as Boolean) && !(plan[1] as Boolean)) {
+                Background.registerForTemporalEvent(
+                    new Time.Moment(now + (plan[3] as Number)));
+                return;
+            }
             var service = new OpenWeatherService();
-            service.fetchWeather(lat, lon, apiKey, moved);
+            service.fetchWeather(lat, lon, apiKey, plan[0] as Boolean,
+                plan[1] as Boolean, plan[2] as Boolean);
         } else if (weatherProvider == 2) {
+            var lastUpdate = Application.Storage.getValue("wx_last_update") as Number?;
+            var interval = FetchPolicy.currentInterval();
+            if (lastUpdate != null && now - (lastUpdate as Number) < interval && !moved) {
+                Background.registerForTemporalEvent(
+                    new Time.Moment((lastUpdate as Number) + interval));
+                return;
+            }
             var service = new OpenMeteoService();
             service.fetchWeather(lat, lon);
         }

@@ -39,20 +39,17 @@ class OpenWeatherService {
     // Firing both in parallel leaves forecast failure silent and can lose
     // the forecast callback when the background process ends first.
     function fetchWeather(lat as Float, lon as Float, apiKey as String,
-            forceForecast as Boolean) as Void {
+            currentDue as Boolean, forecastDue as Boolean,
+            fullHorizon as Boolean) as Void {
         _lat = lat;
         _lon = lon;
         _apiKey = apiKey;
-        var lastForecast = Application.Storage.getValue(
-            "owm_forecast_last_update") as Number?;
-        var now = Time.now().value();
-        var plan = FetchPolicy.forecastPlan(now,
-            lastForecast == null ? 0 : (lastForecast as Number),
-            FetchPolicy.nextTransitionAt(now),
-            FetchPolicy.configuredInterval(),
-            tomorrowSegmentFresh(now), forceForecast);
-        _forecastDue = plan[0] as Boolean;
-        _fullHorizon = plan[1] as Boolean;
+        _forecastDue = forecastDue;
+        _fullHorizon = fullHorizon;
+        if (!currentDue) {
+            if (forecastDue) { fetchForecast(); } else { scheduleNext(true); }
+            return;
+        }
         Communications.makeWebRequest(
             "https://api.openweathermap.org/data/2.5/weather",
             { "lat" => lat, "lon" => lon, "appid" => apiKey, "units" => "metric" },
@@ -60,26 +57,6 @@ class OpenWeatherService {
               :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON },
             method(:onCurrentResponse)
         );
-    }
-
-    // Stored tomorrow segment is fresh when it was stored within 4h
-    // and its dayStart is still tomorrow (not rolled into today).
-    hidden function tomorrowSegmentFresh(now as Number) as Boolean {
-        if (!RainForecast.isSmartTomorrowEnabled()) { return true; }
-        var storedAt = Application.Storage.getValue(
-            "owm_tomorrow_last_update") as Number?;
-        if (storedAt == null || now - (storedAt as Number) >= 14400) {
-            return false;
-        }
-        var tomorrow = Application.Storage.getValue("tomorrow_weather") as Array?;
-        if (tomorrow == null || tomorrow.size() < 1) { return false; }
-        var tz = System.getClockTime().timeZoneOffset;
-        var schedule = FetchPolicy.currentSchedule();
-        var window = (schedule == null)
-            ? RainForecast.tomorrowWindow(now, tz)
-            : RainForecast.tomorrowWindowForSchedule(now, tz,
-                schedule[0] as Number, schedule[1] as Number);
-        return (tomorrow[0] as Number) == (window[0] as Number);
     }
 
     hidden function fetchForecast() as Void {
@@ -567,7 +544,18 @@ class OpenWeatherService {
     }
 
     hidden function scheduleNext(success as Boolean) as Void {
-        var delay = FetchPolicy.currentInterval();
+        var now = Time.now().value();
+        var lastCurrent = Application.Storage.getValue("wx_last_update") as Number?;
+        var lastForecast = Application.Storage.getValue(
+            "owm_forecast_last_update") as Number?;
+        var plan = FetchPolicy.fetchPlan(now,
+            lastCurrent == null ? 0 : (lastCurrent as Number),
+            lastForecast == null ? 0 : (lastForecast as Number),
+            FetchPolicy.nextTransitionAt(now),
+            FetchPolicy.configuredInterval(), FetchPolicy.currentInterval(),
+            FetchPolicy.tomorrowSegmentFresh(now), false);
+        var delay = plan[3] as Number;
+        if (delay <= 0) { delay = FetchPolicy.currentInterval(); }
         if (success) {
             Application.Storage.deleteValue("wx_retry_used");
         } else {
@@ -582,7 +570,7 @@ class OpenWeatherService {
             }
         }
         // scheduleAt defers out of sleep to wake-1h.
-        FetchPolicy.scheduleAt(Time.now().value() + delay);
+        FetchPolicy.scheduleAt(now + delay);
     }
 
     // Receives current-conditions JSON from OWM and stores it in Application.Storage
@@ -591,6 +579,7 @@ class OpenWeatherService {
         //System.println(["OWM onCurrentResponse", responseCode, data]);
         if (responseCode == 401 || responseCode == 403) {
             Application.Storage.setValue("wx_error", "OWM: INVALID API KEY");
+            if (_forecastDue) { fetchForecast(); } else { scheduleNext(false); }
             return;
         }
         if (responseCode != 200 || data == null) {

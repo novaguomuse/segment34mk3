@@ -264,10 +264,10 @@ function testEveningMistRainTomorrowTransition(logger as Test.Logger) as Boolean
     // Near entries cover 12h to 06:00; stored tomorrow segment has 07:00.
     var now = 1798596720;
     var start = 1798596000;
-    var entries = [] as Array;
+    var entries = [] as Array<Dictionary>;
     for (var i = 0; i < 12; i++) {
         entries.add({"forecastTime" => start + i * 3600, "wet" => 0,
-            "precipitationChance" => 20});
+            "precipitationChance" => 20} as Dictionary);
     }
     var tomorrow = [1798617600, 0, 0, 80, start + 13 * 3600, 3, 0] as Array;
     var tr = OpenWeatherService.resolveTransition(entries, tomorrow, null, now, 3600);
@@ -280,10 +280,10 @@ function testEveningMistRainTomorrowTransition(logger as Test.Logger) as Boolean
 (:test)
 function testWetTonightDryTomorrowBeyondSleep(logger as Test.Logger) as Boolean {
     var start = 1798596000;
-    var entries = [] as Array;
+    var entries = [] as Array<Dictionary>;
     for (var i = 0; i < 20; i++) {
         entries.add({"forecastTime" => start + i * 3600,
-            "wet" => i < 14 ? 1 : 0, "precipitationChance" => i < 14 ? 80 : 10});
+            "wet" => i < 14 ? 1 : 0, "precipitationChance" => i < 14 ? 80 : 10} as Dictionary);
     }
     var tr = OpenWeatherService.resolveTransition(entries, null, null, start, 3600);
     var line = WeatherDisplayHelper.formatSmartWeatherLine(500, 14, tr, start);
@@ -294,13 +294,13 @@ function testWetTonightDryTomorrowBeyondSleep(logger as Test.Logger) as Boolean 
 (:test)
 function testNearFetchStoredTomorrowAndExisting(logger as Test.Logger) as Boolean {
     var now = 1000000;
-    var dry = [] as Array;
-    var wet = [] as Array;
+    var dry = [] as Array<Dictionary>;
+    var wet = [] as Array<Dictionary>;
     for (var i = 0; i < 12; i++) {
         dry.add({"forecastTime" => now + i * 3600, "wet" => 0,
-            "precipitationChance" => 10});
+            "precipitationChance" => 10} as Dictionary);
         wet.add({"forecastTime" => now + i * 3600, "wet" => 1,
-            "precipitationChance" => 80});
+            "precipitationChance" => 80} as Dictionary);
     }
     var tomorrow = [now, 0, 0, 90, now + 13 * 3600, 4, now + 15 * 3600] as Array;
     var rain = OpenWeatherService.resolveTransition(dry, tomorrow, null, now, 3600);
@@ -322,10 +322,10 @@ function testNearFetchStoredTomorrowAndExisting(logger as Test.Logger) as Boolea
 (:test)
 function testNoTransitionFullHorizon(logger as Test.Logger) as Boolean {
     var now = 1000000;
-    var entries = [] as Array;
+    var entries = [] as Array<Dictionary>;
     for (var i = 0; i < 31; i++) {
         entries.add({"forecastTime" => now + i * 3600, "wet" => 0,
-            "precipitationChance" => 10});
+            "precipitationChance" => 10} as Dictionary);
     }
     var tr = OpenWeatherService.resolveTransition(entries, null, null, now, 3600);
     return tr != null && tr[0] == 2

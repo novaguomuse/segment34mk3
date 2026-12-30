@@ -3,13 +3,13 @@ import Toybox.Test;
 
 (:test)
 function testFetchPolicyIntervals(logger as Test.Logger) as Boolean {
-    // Current weather hourly in all conditions (optimization 3);
+    // Current at configured 15min non-clear; clear/no-precip or low battery hourly.
     // configured longer than an hour still wins.
-    return FetchPolicy.effectiveInterval(900, 32.0f, false, 20, false) == 3600
+    return FetchPolicy.effectiveInterval(900, 32.0f, false, 20, false) == 900
         && FetchPolicy.effectiveInterval(900, 32.0f, false, 0, false) == 3600
-        && FetchPolicy.effectiveInterval(900, 32.0f, false, 0, true) == 3600
+        && FetchPolicy.effectiveInterval(900, 32.0f, false, 0, true) == 900
         && FetchPolicy.effectiveInterval(900, 20.0f, false, 20, true) == 3600
-        && FetchPolicy.effectiveInterval(900, 20.0f, true, 20, true) == 3600
+        && FetchPolicy.effectiveInterval(900, 20.0f, true, 20, true) == 900
         && FetchPolicy.effectiveInterval(7200, 10.0f, false, 0, false) == 7200;
 }
 
@@ -233,15 +233,50 @@ function testTomorrowSnowWetByCondition(logger as Test.Logger) as Boolean {
     var midnight = 1798617600;
     var entries = [
         {"forecastTime" => midnight + 30 * 3600, "precipitationChance" => 20,
-         "condition" => 16, "owmConditionId" => 600, "wet" => 1},
+         "condition" => 16, "owmConditionId" => 600, "wet" => 1} as Dictionary,
         {"forecastTime" => midnight + 31 * 3600, "precipitationChance" => 20,
-         "condition" => 16, "owmConditionId" => 600, "wet" => 1},
+         "condition" => 16, "owmConditionId" => 600, "wet" => 1} as Dictionary,
         {"forecastTime" => midnight + 32 * 3600, "precipitationChance" => 10,
-         "condition" => 0, "owmConditionId" => 800, "wet" => 0}
-    ] as Array;
+         "condition" => 0, "owmConditionId" => 800, "wet" => 0} as Dictionary
+    ] as Array<Dictionary>;
     var tomorrow = RainForecast.tomorrowFromEntriesInWindow(entries,
         RainForecast.tomorrowWindowForSchedule(midnight + 15 * 3600,
             -8 * 3600, 22 * 3600, 7 * 3600));
     return tomorrow != null && (tomorrow as Array)[4] == midnight + 30 * 3600
         && (tomorrow as Array)[6] == midnight + 32 * 3600;
+}
+
+(:test)
+function testFetchPlanIndependentCurrentForecast(logger as Test.Logger) as Boolean {
+    var now = 1000000;
+    // Configured current 15min due, forecast 1h ago transition 12h: not due.
+    var currentOnly = FetchPolicy.fetchPlan(now, now - 900, now - 3600,
+        now + 12 * 3600, 900, 900, true, false);
+    // Current 5min ago not due, forecast 4h ago due full.
+    var forecastOnly = FetchPolicy.fetchPlan(now, now - 300, now - 14400,
+        now + 12 * 3600, 900, 900, true, false);
+    // Neither due: next is current in 600s, before forecast.
+    var neither = FetchPolicy.fetchPlan(now, now - 300, now - 3600,
+        now + 12 * 3600, 900, 900, true, false);
+    // Clear/low-battery effective current hourly passed in.
+    var hourlyCurrent = FetchPolicy.fetchPlan(now, now - 900, now - 3600,
+        now + 12 * 3600, 900, 3600, true, false);
+    return currentOnly[0] == true && currentOnly[1] == false
+        && forecastOnly[0] == false && forecastOnly[1] == true
+        && forecastOnly[2] == true
+        && neither[0] == false && neither[1] == false && neither[3] == 600
+        && hourlyCurrent[0] == false && hourlyCurrent[1] == false;
+}
+
+(:test)
+function testCurrentConditionWinsOverHourlySlot(logger as Test.Logger) as Boolean {
+    var now = 1798596900;
+    var chosen = WeatherStorage.chooseCondition(500, 14, 701, 8);
+    var line = WeatherDisplayHelper.formatSmartWeatherLine(
+        chosen[0] as Number, chosen[1] as Number,
+        [1, now + 10 * 3600, 0] as Array, now);
+    var slotOnly = WeatherStorage.chooseCondition(null, null, 701, 8);
+    return chosen[0] == 500 && chosen[1] == 14
+        && line.equals("LT RAIN DRY 10H")
+        && slotOnly[0] == 701;
 }
