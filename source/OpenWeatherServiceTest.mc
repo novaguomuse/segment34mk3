@@ -274,7 +274,7 @@ function testEveningMistRainTomorrowTransition(logger as Test.Logger) as Boolean
     for (var i = 0; i < 12; i++) {
         entries.add(makeTransitionEntry(start + i * 3600, 0, 20));
     }
-    var tomorrow = [1798617600, 0, 0, 80, start + 13 * 3600, 3, 0] as Array;
+    var tomorrow = [1798617600, 0, 0, 80, start + 13 * 3600, 3, 0] as Array<Number>;
     var tr = OpenWeatherService.resolveTransition(entries, tomorrow, null, now, 3600);
     var line = WeatherDisplayHelper.formatSmartWeatherLine(701, 8, tr, now);
     return tr != null && tr[0] == 0 && tr[1] == start + 13 * 3600
@@ -312,11 +312,11 @@ function checkNearFetchStoredTomorrowAndExisting() as Boolean {
     // Existing full-horizon transition beyond near coverage wins over
     // tomorrow segment (overnight precipitation before tomorrow window).
     var overnight = OpenWeatherService.resolveTransition(
-        dry, tomorrow, [0, now + 12 * 3600 + 1800, 70] as Array, now, 3600);
+        dry, tomorrow, [0, now + 12 * 3600 + 1800, 70] as Array<Number>, now, 3600);
     // Existing transition inside near coverage but absent in new entries
     // is stale and must not override stored tomorrow.
     var stale = OpenWeatherService.resolveTransition(
-        dry, tomorrow, [0, now + 6 * 3600, 70] as Array, now, 3600);
+        dry, tomorrow, [0, now + 6 * 3600, 70] as Array<Number>, now, 3600);
     return rain != null && rain[0] == 0 && rain[1] == now + 13 * 3600
         && dryAt != null && dryAt[0] == 1 && dryAt[1] == now + 15 * 3600
         && overnight != null && overnight[1] == now + 12 * 3600 + 1800

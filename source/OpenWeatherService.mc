@@ -359,8 +359,8 @@ class OpenWeatherService {
     // fetches may end before transition: preserve existing full-horizon
     // transition beyond near coverage, else use stored tomorrow
     // precipitation start/end. No sleep cutoff.
-    static function resolveTransition(entries as Array<Dictionary>, tomorrow as Array?,
-            existing as Array?, now as Number, slotSec as Number) as Array<Number>? {
+    static function resolveTransition(entries as Array<Dictionary>, tomorrow as Array<Number>?,
+            existing as Array<Number>?, now as Number, slotSec as Number) as Array<Number>? {
         var found = transitionFromEntries(entries, 0);
         if (found != null) { return found; }
         if (entries.size() == 0) { return null; }
@@ -450,9 +450,9 @@ class OpenWeatherService {
         // cutoff. Near horizon: preserve stored tomorrow/existing
         // transition beyond near coverage for Line2 suffix.
         var tomorrow = _fullHorizon ? null
-            : Application.Storage.getValue("tomorrow_weather") as Array?;
+            : Application.Storage.getValue("tomorrow_weather") as Array<Number>?;
         var existing = _fullHorizon ? null
-            : Application.Storage.getValue("rain_forecast") as Array?;
+            : Application.Storage.getValue("rain_forecast") as Array<Number>?;
         _hourlyRainResult = resolveTransition(_oneCallEntries, tomorrow,
             existing, Time.now().value(), 3600);
         var now = Time.now().value();
@@ -868,8 +868,8 @@ class OpenWeatherService {
             // Full free-fallback horizon, no today-sleep cutoff. Stored
             // tomorrow/existing only beyond fetched coverage.
             var storedTomorrow = tomorrow != null ? tomorrow
-                : Application.Storage.getValue("tomorrow_weather") as Array?;
-            var existing = Application.Storage.getValue("rain_forecast") as Array?;
+                : Application.Storage.getValue("tomorrow_weather") as Array<Number>?;
+            var existing = Application.Storage.getValue("rain_forecast") as Array<Number>?;
             var rfRes = resolveTransition(allEntries, storedTomorrow,
                 existing, now, 10800);
             if (rfRes != null) {
