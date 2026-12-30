@@ -49,13 +49,16 @@ class FetchPolicy {
     // soon by returning now (hourly) if any stored transition passed.
     static function nextTransitionAt(now as Number) as Number {
         var best = 0;
+        var sawPast = false;
         var rf = Application.Storage.getValue("rain_forecast") as Array?;
-        if (rf != null && rf.size() >= 2) {
-            var kind = rf[0] as Number;
-            var at = rf[1] as Number;
-            if (kind == 0 || kind == 1) {
-                if (at <= now) { return now; }
-                best = at;
+        if (rf != null) {
+            for (var i = 0; i + 2 < rf.size(); i += 3) {
+                var kind = rf[i] as Number;
+                var at = rf[i + 1] as Number;
+                if (kind == 0 || kind == 1) {
+                    if (at <= now) { sawPast = true; }
+                    else if (best == 0 || at < best) { best = at; }
+                }
             }
         }
         var tomorrow = Application.Storage.getValue("tomorrow_weather") as Array?;
@@ -66,7 +69,30 @@ class FetchPolicy {
                 if (t > now && (best == 0 || t < best)) { best = t; }
             }
         }
+        if (best == 0 && sawPast) { return now; }
         return best;
+    }
+
+    // True when stored transitions cannot give Line2 a suffix for the
+    // current wet/dry state: missing, undecided, all past, or only the
+    // wrong kind (e.g. current heavy rain but stored rain-start).
+    // Throttled by lastAttempt so a legit no-transition horizon does
+    // not force a forecast on every current-weather cycle.
+    static function transitionNeedsForecast(rain as Array?,
+            currentWet as Number, now as Number,
+            lastAttempt as Number) as Boolean {
+        if (currentWet < 0) { return false; }
+        if (lastAttempt > 0 && now - lastAttempt < 3600) { return false; }
+        var wantKind = currentWet == 1 ? 1 : 0;
+        if (rain != null) {
+            for (var i = 0; i + 2 < rain.size(); i += 3) {
+                if ((rain[i] as Number) == wantKind
+                        && (rain[i + 1] as Number) > now) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     // Forecast plan: [due, fullHorizon].
@@ -268,11 +294,13 @@ class FetchPolicy {
 
     static function rainWithin24h(now as Number) as Boolean {
         var rf = Application.Storage.getValue("rain_forecast") as Array?;
-        if (rf != null && rf.size() >= 2) {
-            var kind = rf[0] as Number;
-            var at = rf[1] as Number;
-            if (kind == 3) { return true; }
-            if (kind == 0 && at > now && at <= now + 86400) { return true; }
+        if (rf != null) {
+            for (var i = 0; i + 2 < rf.size(); i += 3) {
+                var kind = rf[i] as Number;
+                var at = rf[i + 1] as Number;
+                if (kind == 3) { return true; }
+                if (kind == 0 && at > now && at <= now + 86400) { return true; }
+            }
         }
         var tomorrow = Application.Storage.getValue("tomorrow_weather") as Array?;
         if (tomorrow != null && tomorrow.size() >= 5) {

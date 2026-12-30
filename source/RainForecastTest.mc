@@ -109,3 +109,18 @@ function testRainForecastNonMonotonicIgnored(logger as Test.Logger) as Boolean {
     if (res == null) { return false; }
     return (res[0] == 0) && (res[1] == t0 + 10800) && (res[2] == 80);
 }
+
+(:test)
+function testRainForecastTransitionSequence(logger as Test.Logger) as Boolean {
+    var rf = new RainForecast();
+    var t0 = 100000;
+    rf.feed(t0, 10);
+    rf.feed(t0 + 3600, 80);
+    rf.feed(t0 + 7200, 10);
+    rf.feed(t0 + 10800, 90);
+    var res = rf.result();
+    return res != null && res.size() == 9
+        && res[0] == 0 && res[1] == t0 + 3600
+        && res[3] == 1 && res[4] == t0 + 7200
+        && res[6] == 0 && res[7] == t0 + 10800;
+}

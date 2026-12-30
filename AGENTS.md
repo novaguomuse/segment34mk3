@@ -144,3 +144,5 @@ On branch `personal/fr970-owm-fixed`, update `README.md` changelog with every ne
 ### Smart weather invariant
 Line2 first-part condition always comes from the One Call current endpoint when available, never a stale hourly forecast slot. Current weather refreshes at the configured/effective interval independent of adaptive forecast cadence. Precipitation transition scans the full horizon beyond tonight sleep; near fetches preserve stored tomorrow transition.
  Free current/3-hour endpoints are fallback only on One Call failure, unavailable, or code cap.
+
+- Line2 suffix invariant: store transition sequence, not only first transition; suffix must survive first transition passing and match current wet/dry state.

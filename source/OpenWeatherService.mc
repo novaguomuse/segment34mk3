@@ -120,7 +120,25 @@ class OpenWeatherService {
         Application.Storage.deleteValue("wx_error");
         Application.Storage.setValue("current_conditions", cc_data);
         Application.Storage.setValue("wx_last_update", now);
-        if (_forecastDue) { fetchForecast(); } else { scheduleNext(true); }
+        if (_forecastDue) { fetchForecast(); return; }
+        // Current state changed past stored transition (e.g. rain
+        // started, stored rain-start is past/wrong kind): fetch
+        // forecast now instead of waiting adaptive cadence, throttled
+        // to one forced attempt per hour.
+        var attempt = Application.Storage.getValue(
+            "owm_transition_forecast_attempt") as Number?;
+        var rain = Application.Storage.getValue("rain_forecast") as Array?;
+        if (FetchPolicy.transitionNeedsForecast(rain,
+                currentWetFromDictionary(cc_data), now,
+                attempt == null ? 0 : (attempt as Number))) {
+            Application.Storage.setValue(
+                "owm_transition_forecast_attempt", now);
+            _forecastDue = true;
+            _fullHorizon = !FetchPolicy.tomorrowSegmentFresh(now);
+            fetchForecast();
+            return;
+        }
+        scheduleNext(true);
     }
 
     hidden function fetchForecast() as Void {
@@ -355,49 +373,112 @@ class OpenWeatherService {
             && (e.get("precipitationChance") as Number) >= 50;
     }
 
+    // Current wet state: 1 wet, 0 dry, -1 unknown. Wet is OWM id
+    // 200-699 (rain/snow/hail/sleet/drizzle/thunderstorm) or
+    // precipitation amount >0, matching forecast wet definition.
+    static function currentWetFromDictionary(cc as Dictionary?) as Number {
+        if (cc == null) { return -1; }
+        var d = cc as Dictionary;
+        if (d.get("wet") != null) {
+            return (d.get("wet") as Number) == 1 ? 1 : 0;
+        }
+        if (d.get("precipitationAmount") != null
+                && (d.get("precipitationAmount") as Float) > 0.0f) {
+            return 1;
+        }
+        if (d.get("owmConditionId") != null) {
+            var id = d.get("owmConditionId") as Number;
+            return (id >= 200 && id < 700) ? 1 : 0;
+        }
+        return -1;
+    }
+
+    hidden function storedCurrentWet() as Number {
+        return currentWetFromDictionary(
+            Application.Storage.getValue("current_conditions") as Dictionary?);
+    }
+
     // Resolve Line2 transition through full fetched horizon. Near
     // fetches may end before transition: preserve existing full-horizon
     // transition beyond near coverage, else use stored tomorrow
     // precipitation start/end. No sleep cutoff.
     static function resolveTransition(entries as Array, tomorrow as Array?,
-            existing as Array?, now as Number, slotSec as Number) as Array? {
-        var found = transitionFromEntries(entries, 0);
-        if (found != null) { return found; }
+            existing as Array?, now as Number, slotSec as Number,
+            currentWet as Number) as Array? {
         if (entries.size() == 0) { return null; }
-        var first = entries[0] as Dictionary;
-        var startWet = entryWet(first);
+        var flips = [] as Array;
+        var started = false;
+        var stateWet = false;
+        if (currentWet >= 0) {
+            stateWet = currentWet == 1;
+            started = true;
+        }
         var lastT = 0;
         for (var i = 0; i < entries.size(); i++) {
-            var t = (entries[i] as Dictionary).get("forecastTime") as Number?;
-            if (t != null && (t as Number) > lastT) { lastT = t as Number; }
-        }
-        var wantKind = 0;
-        if (startWet) { wantKind = 1; }
-        if (existing != null && existing.size() >= 3
-                && (existing[0] as Number) == wantKind) {
-            var at = existing[1] as Number;
-            if (at > now && at > lastT) {
-                return [wantKind, at, existing[2] as Number] as Array;
+            var e = entries[i] as Dictionary;
+            var t = e.get("forecastTime") as Number?;
+            if (t == null) { continue; }
+            var time = t as Number;
+            if (time > lastT) { lastT = time; }
+            // Current endpoint wins for current hour: a forecast slot
+            // at/before now saying mist/dry must not create a false
+            // dry transition while current says heavy rain.
+            if (currentWet >= 0 && time <= now) { continue; }
+            var wet = entryWet(e);
+            if (!started) { stateWet = wet; started = true; continue; }
+            if (wet != stateWet && flips.size() < 12) {
+                var pop = e.get("precipitationChance");
+                flips.add(wet ? 0 : 1);
+                flips.add(time);
+                flips.add(pop == null ? 0 : pop as Number);
+                stateWet = wet;
             }
         }
+        if (!started) { return null; }
+        // Append existing full-horizon transitions beyond coverage.
+        if (existing != null) {
+            for (var i = 0; i + 2 < existing.size() && flips.size() < 12; i += 3) {
+                var kind = existing[i] as Number;
+                var at = existing[i + 1] as Number;
+                if ((kind == 0 || kind == 1) && at > now && at > lastT
+                        && kind == (stateWet ? 1 : 0)) {
+                    flips.add(kind); flips.add(at);
+                    flips.add(existing[i + 2] as Number);
+                    stateWet = !stateWet;
+                }
+            }
+        }
+        // Append stored tomorrow precipitation start/end beyond coverage.
         if (tomorrow != null && tomorrow.size() >= 7) {
-            var at2 = tomorrow[4] as Number;
-            var pop = tomorrow[3] as Number;
-            if (startWet) { at2 = tomorrow[6] as Number; pop = 0; }
-            if (at2 > now && at2 > lastT) {
-                return [wantKind, at2, pop] as Array;
+            var candKind = [0, 1] as Array;
+            var candAt = [tomorrow[4] as Number,
+                tomorrow[6] as Number] as Array;
+            var candPop = [tomorrow[3] as Number, 0] as Array;
+            for (var i = 0; i < 2 && flips.size() < 12; i++) {
+                var kind2 = candKind[i] as Number;
+                var at2 = candAt[i] as Number;
+                if (at2 > now && at2 > lastT
+                        && kind2 == (stateWet ? 1 : 0)) {
+                    flips.add(kind2); flips.add(at2);
+                    flips.add(candPop[i] as Number);
+                    stateWet = !stateWet;
+                }
             }
         }
-        var undecided = 2;
-        if (startWet) { undecided = 3; }
-        return [undecided, lastT + slotSec, 0] as Array;
+        if (flips.size() > 0) { return flips; }
+        return [stateWet ? 3 : 2, lastT + slotSec, 0] as Array;
     }
 
     static function shouldRefine15(transition as Array?, now as Number) as Boolean {
         if (transition == null) { return false; }
-        var kind = transition[0] as Number;
-        var at = transition[1] as Number;
-        return (kind == 0 || kind == 1) && at > now && at - now <= 7200;
+        for (var i = 0; i + 2 < transition.size(); i += 3) {
+            var kind = transition[i] as Number;
+            var at = transition[i + 1] as Number;
+            if ((kind == 0 || kind == 1) && at > now) {
+                return at - now <= 7200;
+            }
+        }
+        return false;
     }
 
     // Hourly data identifies transition hour [transitionAt-3600,
@@ -424,8 +505,11 @@ class OpenWeatherService {
             }
             if (wet != startWet) {
                 var pop = e.get("precipitationChance");
-                return [kind, e.get("forecastTime") as Number,
-                    pop == null ? hourly[2] as Number : pop as Number] as Array;
+                var out = [] as Array;
+                for (var j = 0; j < hourly.size(); j++) { out.add(hourly[j]); }
+                out[1] = e.get("forecastTime") as Number;
+                out[2] = pop == null ? hourly[2] as Number : pop as Number;
+                return out;
             }
         }
         return hourly;
@@ -455,14 +539,10 @@ class OpenWeatherService {
         // Full horizon: scan through tomorrow sleep, no today-sleep
         // cutoff. Near horizon: preserve stored tomorrow/existing
         // transition beyond near coverage for Line2 suffix.
-        var tomorrow = null as Array?;
-        var existing = null as Array?;
-        if (!_fullHorizon) {
-            tomorrow = Application.Storage.getValue("tomorrow_weather") as Array?;
-            existing = Application.Storage.getValue("rain_forecast") as Array?;
-        }
+        var tomorrow = Application.Storage.getValue("tomorrow_weather") as Array?;
+        var existing = Application.Storage.getValue("rain_forecast") as Array?;
         _hourlyRainResult = resolveTransition(_oneCallEntries, tomorrow,
-            existing, Time.now().value(), 3600);
+            existing, Time.now().value(), 3600, storedCurrentWet());
         var now = Time.now().value();
         if (RainForecast.isEnabled() && shouldRefine15(_hourlyRainResult, now)) {
             _refineEntries = [] as Array;
@@ -738,14 +818,9 @@ class OpenWeatherService {
         var cityName = data.get("name");
         if (cityName != null) { cc_data["cityName"] = cityName as String; }
 
-        cc_data["observationLocationPosition"] = [_lat, _lon];
         var dt = data.get("dt");
         if (dt != null) { cc_data["observationTime"] = dt as Number; }
-        cc_data["timestamp"] = now;
-        Application.Storage.setValue("current_conditions", cc_data);
-        Application.Storage.setValue("wx_last_update", now);
-        // Forecast slots hourly only; most cycles are current-only.
-        if (_forecastDue) { fetchForecast(); } else { scheduleNext(true); }
+        storeCurrent(cc_data);
     }
 
     // Receives 3-hour forecast JSON from OWM and stores it in Application.Storage.
@@ -881,7 +956,7 @@ class OpenWeatherService {
             }
             var existing = Application.Storage.getValue("rain_forecast") as Array?;
             var rfRes = resolveTransition(allEntries, storedTomorrow,
-                existing, now, 10800);
+                existing, now, 10800, storedCurrentWet());
             if (rfRes != null) {
                 Application.Storage.setValue("rain_forecast", rfRes);
             }

@@ -6,34 +6,40 @@ class RainForecast {
     static const THRESHOLD = 50;
 
     hidden var _startWet as Boolean? = null;
+    hidden var _stateWet as Boolean? = null;
     hidden var _lastT as Number = 0;
-    hidden var _result as Array? = null;
+    hidden var _transitions as Array = [] as Array;
 
     function initialize() {}
 
-    // feed(t, pop) -> true when the answer is decided (caller should break)
+    // feed(t, pop) -> true once a first transition is known.
+    // Callers should keep feeding: up to 4 transitions are stored as
+    // [kind, at, pop, kind2, at2, pop2, ...] so Line2 still has the
+    // next dry/rain suffix after the first transition time passes.
     function feed(t as Number, pop as Number) as Boolean {
-        if (_result != null) { return true; }
         if (_startWet == null) {
             _startWet = (pop >= THRESHOLD);
+            _stateWet = _startWet;
             _lastT = t;
             return false;
         }
-        if (t <= _lastT) { return false; }
+        if (t <= _lastT) { return _transitions.size() > 0; }
         _lastT = t;
         var wet = (pop >= THRESHOLD);
-        if (wet != (_startWet as Boolean)) {
-            _result = [wet ? 0 : 1, t, pop];
-            return true;
+        if (wet != (_stateWet as Boolean) && _transitions.size() < 12) {
+            _transitions.add(wet ? 0 : 1);
+            _transitions.add(t);
+            _transitions.add(pop);
+            _stateWet = wet;
         }
-        return false;
+        return _transitions.size() > 0;
     }
 
     function result() as Array? { return resultWithSlot(10800); }
 
-    // [kind, at, chance]; kind 2/3 if never decided
+    // [kind, at, chance, ...]; kind 2/3 if never decided
     function resultWithSlot(slotSec as Number) as Array? {
-        if (_result != null) { return _result; }
+        if (_transitions.size() > 0) { return _transitions; }
         if (_startWet == null) { return null; }
         // _lastT is the start of the last 3h slot fed; coverage runs to
         // its end, so an undecided 8-entry (24h) forecast reports 1D+.

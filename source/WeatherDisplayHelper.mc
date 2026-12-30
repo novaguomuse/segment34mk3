@@ -262,8 +262,18 @@ class WeatherDisplayHelper {
 
     static function formatRainForecast(r as Array?, now as Number) as String {
         if (r == null || r.size() < 3) { return ""; }
-        var kind = r[0] as Number;
-        var at   = r[1] as Number;
+        // Stored transitions are triples; use first future decided one.
+        var kind = -1; var at = 0; var pop = 0;
+        for (var i = 0; i + 2 < r.size(); i += 3) {
+            var k = r[i] as Number; var t = r[i + 1] as Number;
+            if ((k == 0 || k == 1) && t > now) {
+                kind = k; at = t; pop = r[i + 2] as Number; break;
+            }
+        }
+        if (kind < 0) {
+            kind = r[0] as Number; at = r[1] as Number; pop = r[2] as Number;
+            if (kind != 2 && kind != 3) { return ""; }
+        }
         var diff = at - now;
         if (diff <= 0) { return ""; }
         if (kind == 2 || kind == 3) {
@@ -278,17 +288,11 @@ class WeatherDisplayHelper {
             dur = mins.toString() + "M";
         } else if (diff < 86400) {
             var hrs = (diff + 1800) / 3600;
-            if (hrs >= 24) {
-                dur = "1D";
-            } else {
-                dur = hrs.toString() + "H";
-            }
+            dur = hrs >= 24 ? "1D" : hrs.toString() + "H";
         } else {
             dur = (diff / 86400).toString() + "D";
         }
-        if (kind == 0) {
-            return (r[2] as Number).toString() + "% IN " + dur;
-        }
+        if (kind == 0) { return pop.toString() + "% IN " + dur; }
         return "DRY IN " + dur;
     }
 
@@ -312,10 +316,25 @@ class WeatherDisplayHelper {
     static function formatSmartWeatherLine(
         owmId as Number?, condIdx as Number, rain as Array?, now as Number) as String {
         var suffix = "";
-        if (rain != null && rain.size() >= 2) {
-            var kind = rain[0] as Number;
-            var diff = (rain[1] as Number) - now;
-            if ((kind == 0 || kind == 1) && diff > 0 && diff <= 40 * 3600) {
+        if (rain != null && rain.size() >= 3) {
+            // Choose first future transition matching current state:
+            // wet condition needs dry kind1, dry condition rain kind0.
+            // Skips past/wrong-kind triples left from before rain started.
+            var wantKind = -1;
+            if (owmId != null) {
+                wantKind = ((owmId as Number) >= 200
+                    && (owmId as Number) < 700) ? 1 : 0;
+            }
+            var kind = -1; var diff = 0;
+            for (var i = 0; i + 2 < rain.size(); i += 3) {
+                var k = rain[i] as Number;
+                var d = (rain[i + 1] as Number) - now;
+                if ((k == 0 || k == 1) && d > 0
+                        && (wantKind < 0 || k == wantKind)) {
+                    kind = k; diff = d; break;
+                }
+            }
+            if (kind >= 0 && diff <= 40 * 3600) {
                 var dur = "";
                 if (diff <= 7200) {
                     var mins = (diff + 30) / 60;

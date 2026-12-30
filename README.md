@@ -31,6 +31,9 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
+### v1.0.9 (pending, unreleased)
+- Fix Line2 suffix disappearing after precipitation starts: store up to 4 transitions, resolve from current wet/dry state, display first future transition matching current condition, example `HVY RAIN DRY 8H`. Current/forecast state mismatch forces a throttled forecast refresh.
+
 ### v1.0.8
 - Fix smart weather today suffix after evening: precipitation transition scans full horizon beyond tonight sleep, near fetches preserve stored tomorrow transition, example `MIST RAIN 13H`.
 - Line2 condition always from current endpoint when available, never stale hourly slot; current via One Call current endpoint at configured interval (15 minutes non-clear, counts 500/day cap) independent of adaptive forecast; free endpoints only failure/cap.

@@ -80,7 +80,6 @@ class WeatherStorage {
         if (_lastHfTime == null || _lastHfTime != firstForecastTime) {
             var hf_data = [];
             var rf = RainForecast.isEnabled() ? new RainForecast() : null;
-            var rfDecided = false;
 
             for(var i=0; i<hf.size(); i++) {
                 var ft = hf[i].forecastTime.value();
@@ -96,8 +95,8 @@ class WeatherStorage {
                 if((hf[i] has :uvIndex) && hf[i].uvIndex != null) { tmp["uvIndex"] = hf[i].uvIndex; }
 
                 hf_data.add(tmp);
-                if (rf != null && !rfDecided && pop != null) {
-                    rfDecided = (rf as RainForecast).feed(ft, pop as Number);
+                if (rf != null && pop != null) {
+                    (rf as RainForecast).feed(ft, pop as Number);
                 }
             }
 
@@ -130,7 +129,7 @@ class WeatherStorage {
             }
 
             if (rf != null) {
-                if (!rfDecided && (Weather has :getDailyForecast)) {
+                if (Weather has :getDailyForecast) {
                     var df = Weather.getDailyForecast();
                     if (df != null) {
                         var dCount = df.size();
@@ -138,9 +137,7 @@ class WeatherStorage {
                         for (var i = 0; i < dCount; i++) {
                             var d = df[i];
                             if (d != null && (d has :forecastTime) && d.forecastTime != null && d.precipitationChance != null) {
-                                if ((rf as RainForecast).feed(d.forecastTime.value() + 43200, d.precipitationChance as Number)) {
-                                    break;
-                                }
+                                (rf as RainForecast).feed(d.forecastTime.value() + 43200, d.precipitationChance as Number);
                             }
                         }
                     }

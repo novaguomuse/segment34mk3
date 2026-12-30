@@ -160,9 +160,7 @@ class OpenMeteoService {
                     if (dCount > 4) { dCount = 4; }
                     for (var i = 1; i < dCount; i++) {
                         if (dTimes[i] != null && dPop[i] != null) {
-                            if ((rf as RainForecast).feed((dTimes[i] as Number) + 43200, (dPop[i] as Numeric).toNumber())) {
-                                break;
-                            }
+                            (rf as RainForecast).feed((dTimes[i] as Number) + 43200, (dPop[i] as Numeric).toNumber());
                         }
                     }
                 }

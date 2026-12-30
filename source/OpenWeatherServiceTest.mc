@@ -276,7 +276,7 @@ function testEveningMistRainTomorrowTransition(logger as Test.Logger) as Boolean
         entries.add(makeTransitionEntry(start + i * 3600, 0, 20));
     }
     var tomorrow = [1798617600, 0, 0, 80, start + 13 * 3600, 3, 0] as Array;
-    var tr = OpenWeatherService.resolveTransition(entries, tomorrow, null, now, 3600);
+    var tr = OpenWeatherService.resolveTransition(entries, tomorrow, null, now, 3600, -1);
     var line = WeatherDisplayHelper.formatSmartWeatherLine(701, 8, tr, now);
     return tr != null && tr[0] == 0 && tr[1] == start + 13 * 3600
         && line.equals("MIST RAIN 13H") && line.length() <= 17
@@ -284,7 +284,9 @@ function testEveningMistRainTomorrowTransition(logger as Test.Logger) as Boolean
         && checkWetTonightDryTomorrowBeyondSleep()
         && checkNearFetchStoredTomorrowAndExisting()
         && checkNoTransitionFullHorizon()
-        && checkOneCallCurrentParseLightRain();
+        && checkOneCallCurrentParseLightRain()
+        && checkHeavyRainDrySuffixDec29Evening()
+        && checkTransitionNeedsForecastMismatch();
 }
 
 (:test)
@@ -294,7 +296,7 @@ function checkWetTonightDryTomorrowBeyondSleep() as Boolean {
     for (var i = 0; i < 20; i++) {
         entries.add(makeTransitionEntry(start + i * 3600, i < 14 ? 1 : 0, i < 14 ? 80 : 10));
     }
-    var tr = OpenWeatherService.resolveTransition(entries, null, null, start, 3600);
+    var tr = OpenWeatherService.resolveTransition(entries, null, null, start, 3600, -1);
     var line = WeatherDisplayHelper.formatSmartWeatherLine(500, 14, tr, start);
     return tr != null && tr[0] == 1 && tr[1] == start + 14 * 3600
         && line.equals("LT RAIN DRY 14H");
@@ -310,16 +312,16 @@ function checkNearFetchStoredTomorrowAndExisting() as Boolean {
         wet.add(makeTransitionEntry(now + i * 3600, 1, 80));
     }
     var tomorrow = [now, 0, 0, 90, now + 13 * 3600, 4, now + 15 * 3600] as Array;
-    var rain = OpenWeatherService.resolveTransition(dry, tomorrow, null, now, 3600);
-    var dryAt = OpenWeatherService.resolveTransition(wet, tomorrow, null, now, 3600);
+    var rain = OpenWeatherService.resolveTransition(dry, tomorrow, null, now, 3600, -1);
+    var dryAt = OpenWeatherService.resolveTransition(wet, tomorrow, null, now, 3600, -1);
     // Existing full-horizon transition beyond near coverage wins over
     // tomorrow segment (overnight precipitation before tomorrow window).
     var overnight = OpenWeatherService.resolveTransition(
-        dry, tomorrow, [0, now + 12 * 3600 + 1800, 70] as Array, now, 3600);
+        dry, tomorrow, [0, now + 12 * 3600 + 1800, 70] as Array, now, 3600, -1);
     // Existing transition inside near coverage but absent in new entries
     // is stale and must not override stored tomorrow.
     var stale = OpenWeatherService.resolveTransition(
-        dry, tomorrow, [0, now + 6 * 3600, 70] as Array, now, 3600);
+        dry, tomorrow, [0, now + 6 * 3600, 70] as Array, now, 3600, -1);
     return rain != null && rain[0] == 0 && rain[1] == now + 13 * 3600
         && dryAt != null && dryAt[0] == 1 && dryAt[1] == now + 15 * 3600
         && overnight != null && overnight[1] == now + 12 * 3600 + 1800
@@ -333,7 +335,7 @@ function checkNoTransitionFullHorizon() as Boolean {
     for (var i = 0; i < 31; i++) {
         entries.add(makeTransitionEntry(now + i * 3600, 0, 10));
     }
-    var tr = OpenWeatherService.resolveTransition(entries, null, null, now, 3600);
+    var tr = OpenWeatherService.resolveTransition(entries, null, null, now, 3600, -1);
     return tr != null && tr[0] == 2
         && WeatherDisplayHelper.formatSmartWeatherLine(701, 8, tr, now).equals("MIST");
 }
@@ -353,4 +355,67 @@ function checkOneCallCurrentParseLightRain() as Boolean {
     return parsed[0] == true && entries.size() == 1
         && entries[0]["owmConditionId"] == 500
         && entries[0]["precipitationAmount"] == 0.75f;
+}
+
+(:test)
+function checkHeavyRainDrySuffixDec29Evening() as Boolean {
+    // Dec 29 20:20 PST photo: HEAVY RAIN, TMRW RAIN 7AM, suffix
+    // missing. Forecast wet 20:00-03:00, dry 04:00-06:00, rain 07:00.
+    // Expected HVY RAIN DRY 8H, with rain-start stored as next flip.
+    var now = 1798604400;
+    var start = 1798603200;
+    var entries = [] as Array;
+    for (var i = 0; i < 12; i++) {
+        var wet = (i < 8 || i >= 11) ? 1 : 0;
+        entries.add(makeTransitionEntry(start + i * 3600, wet, wet == 1 ? 90 : 0));
+    }
+    var tomorrow = [1798617600, 0, 0, 80, start + 11 * 3600, 3, 0] as Array;
+    var existing = [0, start, 80] as Array;
+    var tr = OpenWeatherService.resolveTransition(
+        entries, tomorrow, existing, now, 3600, 1);
+    var line = WeatherDisplayHelper.formatSmartWeatherLine(502, 15, tr, now);
+    // Current heavy rain wins over current-hour forecast mist/dry:
+    // no false dry at 21:00, dry transition remains 04:00.
+    var mistFirst = [] as Array;
+    for (var i = 0; i < 12; i++) {
+        var wet2 = (i >= 1 && i < 8) || i >= 11 ? 1 : 0;
+        mistFirst.add(makeTransitionEntry(start + i * 3600, wet2, wet2 == 1 ? 90 : 0));
+    }
+    var tr2 = OpenWeatherService.resolveTransition(
+        mistFirst, tomorrow, existing, now, 3600, 1);
+    // Display skips past rain-start and future wrong-kind rain-start
+    // while current condition is heavy rain.
+    var pastFirst = [0, start, 80, 1, start + 8 * 3600, 0] as Array;
+    var wrongFirst = [0, start + 11 * 3600, 80, 1, start + 8 * 3600, 0] as Array;
+    return tr != null && tr.size() == 6
+        && tr[0] == 1 && tr[1] == start + 8 * 3600
+        && tr[3] == 0 && tr[4] == start + 11 * 3600
+        && line.equals("HVY RAIN DRY 8H")
+        && tr2 != null && tr2[0] == 1 && tr2[1] == start + 8 * 3600
+        && WeatherDisplayHelper.formatSmartWeatherLine(
+            502, 15, pastFirst, now).equals("HVY RAIN DRY 8H")
+        && WeatherDisplayHelper.formatSmartWeatherLine(
+            502, 15, wrongFirst, now).equals("HVY RAIN DRY 8H")
+        && WeatherDisplayHelper.formatRainForecast(pastFirst, now).equals("DRY IN 8H");
+}
+
+(:test)
+function checkTransitionNeedsForecastMismatch() as Boolean {
+    var now = 1798604400;
+    var past = [0, now - 1200, 80] as Array;
+    var wrongKind = [0, now + 11 * 3600, 80] as Array;
+    var undecided = [3, now + 12 * 3600, 0] as Array;
+    var good = [0, now - 1200, 80, 1, now + 8 * 3600, 0] as Array;
+    return FetchPolicy.transitionNeedsForecast(past, 1, now, 0)
+        && FetchPolicy.transitionNeedsForecast(wrongKind, 1, now, 0)
+        && FetchPolicy.transitionNeedsForecast(undecided, 1, now, 0)
+        && FetchPolicy.transitionNeedsForecast(null, 1, now, 0)
+        && !FetchPolicy.transitionNeedsForecast(good, 1, now, 0)
+        && !FetchPolicy.transitionNeedsForecast(past, 1, now, now - 1800)
+        && FetchPolicy.transitionNeedsForecast(past, 1, now, now - 3600)
+        && !FetchPolicy.transitionNeedsForecast(past, -1, now, 0)
+        && OpenWeatherService.currentWetFromDictionary(
+            {"owmConditionId" => 502} as Dictionary) == 1
+        && OpenWeatherService.currentWetFromDictionary(
+            {"owmConditionId" => 701} as Dictionary) == 0;
 }
