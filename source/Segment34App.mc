@@ -34,17 +34,65 @@ class Segment34App extends Application.AppBase {
         return [mView, delegate];
     }
 
+    // Signature of weather-relevant settings only. Visual settings
+    // (colors, fonts, layout) are excluded so a visual-only save does
+    // not force a forecast download. API key contributes a hash and
+    // length, never its value, to stored state.
+    static function weatherSettingsSignature(provider as Number,
+            apiKey as String, location as String, line1 as Number,
+            line2 as Number, dateLine as Number, aodLine as Number,
+            format1 as String, format2 as String) as String {
+        var hash = 0;
+        for (var i = 0; i < apiKey.length(); i++) {
+            hash = (hash * 31 + apiKey.substring(i, i + 1).hashCode()) % 1000000007;
+            if (hash < 0) { hash = -hash; }
+        }
+        return provider.toString() + "|" + hash.toString() + ":"
+            + apiKey.length().toString() + "|" + location + "|"
+            + line1.toString() + "|" + line2.toString() + "|"
+            + dateLine.toString() + "|" + aodLine.toString() + "|"
+            + format1 + "|" + format2;
+    }
+
+    hidden function currentWeatherSignature() as String {
+        var format1 = Application.Properties.getValue("weatherFormat1") as String?;
+        var format2 = Application.Properties.getValue("weatherFormat2") as String?;
+        var location = Application.Properties.getValue("owmLocationOverride") as String?;
+        var apiKey = Application.Properties.getValue("owmApiKey") as String?;
+        return weatherSettingsSignature(
+            Application.Properties.getValue("weatherProvider") as Number,
+            apiKey == null ? "" : (apiKey as String),
+            location == null ? "" : (location as String),
+            Application.Properties.getValue("weatherLine1Shows") as Number,
+            Application.Properties.getValue("weatherLine2Shows") as Number,
+            Application.Properties.getValue("dateFieldShows") as Number,
+            Application.Properties.getValue("aodFieldShows") as Number,
+            format1 == null ? "" : (format1 as String),
+            format2 == null ? "" : (format2 as String));
+    }
+
     function onSettingsChanged() as Void {
-        // Reset weather service state so the next temporal event fetches immediately.
-        // Keep the cached forecast values (rain_forecast, owm_forecast_*) until
-        // that fetch lands: current_conditions is kept and displayed meanwhile,
-        // so deleting only some forecast values leaves e.g. a stale
-        // precipitation chance ("p") next to a blank next-rain field ("x").
-        Application.Storage.deleteValue("wx_last_update");
-        // Settings save forces forecast on next fetch, not hourly wait.
-        Application.Storage.deleteValue("owm_forecast_last_update");
-        Application.Storage.deleteValue("wx_error");
-        scheduleEarliestFetch();
+        // Force a fetch only when weather-relevant settings changed
+        // (provider, key, location, weather lines/formats). Visual-only
+        // saves keep the existing schedule and cached forecast.
+        // No stored signature (first save after upgrade) forces once.
+        // Keep cached forecast values until a forced fetch lands:
+        // deleting only some leaves stale fields next to blank ones.
+        var signature = currentWeatherSignature();
+        var previous = Application.Storage.getValue(
+            "wx_settings_signature") as String?;
+        Application.Storage.setValue("wx_settings_signature", signature);
+        if (previous == null || !(previous as String).equals(signature)) {
+            Application.Storage.deleteValue("wx_last_update");
+            Application.Storage.deleteValue("owm_forecast_last_update");
+            Application.Storage.deleteValue("owm_tomorrow_last_update");
+            Application.Storage.deleteValue("wx_error");
+            scheduleEarliestFetch();
+        } else {
+            // Visual/interval-only save: re-anchor schedule to last
+            // update with current interval, no forced download.
+            updateTemporalEvent();
+        }
         if (mView != null) {
             mView.onSettingsChanged();
             WatchUi.requestUpdate();

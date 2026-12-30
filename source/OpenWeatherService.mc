@@ -16,6 +16,7 @@ class OpenWeatherService {
     hidden var _forecastCnt as Number = 8;
     hidden var _fallbackTried as Boolean = false;
     hidden var _forecastDue as Boolean = true;
+    hidden var _fullHorizon as Boolean = true;
     hidden var _oneCallEntries as Array<Dictionary> = [] as Array<Dictionary>;
     hidden var _oneCallStart as Number = 0;
     hidden var _oneCallNeeded as Number = 0;
@@ -44,11 +45,14 @@ class OpenWeatherService {
         _apiKey = apiKey;
         var lastForecast = Application.Storage.getValue(
             "owm_forecast_last_update") as Number?;
-        var interval = FetchPolicy.forecastInterval(
-            FetchPolicy.configuredInterval(), FetchPolicy.currentInterval());
-        _forecastDue = forceForecast || FetchPolicy.forecastDue(
-            Time.now().value(),
-            lastForecast == null ? 0 : (lastForecast as Number), interval);
+        var now = Time.now().value();
+        var plan = FetchPolicy.forecastPlan(now,
+            lastForecast == null ? 0 : (lastForecast as Number),
+            FetchPolicy.nextTransitionAt(now),
+            FetchPolicy.configuredInterval(),
+            tomorrowSegmentFresh(now), forceForecast);
+        _forecastDue = plan[0] as Boolean;
+        _fullHorizon = plan[1] as Boolean;
         Communications.makeWebRequest(
             "https://api.openweathermap.org/data/2.5/weather",
             { "lat" => lat, "lon" => lon, "appid" => apiKey, "units" => "metric" },
@@ -58,12 +62,33 @@ class OpenWeatherService {
         );
     }
 
+    // Stored tomorrow segment is fresh when it was stored within 4h
+    // and its dayStart is still tomorrow (not rolled into today).
+    hidden function tomorrowSegmentFresh(now as Number) as Boolean {
+        if (!RainForecast.isSmartTomorrowEnabled()) { return true; }
+        var storedAt = Application.Storage.getValue(
+            "owm_tomorrow_last_update") as Number?;
+        if (storedAt == null || now - (storedAt as Number) >= 14400) {
+            return false;
+        }
+        var tomorrow = Application.Storage.getValue("tomorrow_weather") as Array?;
+        if (tomorrow == null || tomorrow.size() < 1) { return false; }
+        var tz = System.getClockTime().timeZoneOffset;
+        var schedule = FetchPolicy.currentSchedule();
+        var window = (schedule == null)
+            ? RainForecast.tomorrowWindow(now, tz)
+            : RainForecast.tomorrowWindowForSchedule(now, tz,
+                schedule[0] as Number, schedule[1] as Number);
+        return (tomorrow[0] as Number) == (window[0] as Number);
+    }
+
     hidden function fetchForecast() as Void {
         // One Call hourly first, 4 records/page. Measured cnt4 is
         // 4231B, near proven 4120B; cnt10 would be about 9.9KB.
-        // 31-40 slots = 8-10 pages/cycle, about 128-160 calls/day
-        // at 16 forecast cycles. Any failure/cap falls back to
-        // existing dynamic free 3h forecast below.
+        // Full horizon 31-40 slots = 8-10 pages on the 4h cadence;
+        // near segment 12-16 slots = 3-4 pages on 1h/2h cadence
+        // while tomorrow segment is fresh. Any failure/cap falls
+        // back to existing dynamic free 3h forecast below.
         _oneCallEntries = [] as Array<Dictionary>;
         _oneCallPage = 0;
         _oneCallLastT = 0;
@@ -72,9 +97,17 @@ class OpenWeatherService {
         _oneCallStart = (now / 3600) * 3600;
         _oneCallNextStart = _oneCallStart;
         var sched = FetchPolicy.currentSchedule();
-        _oneCallNeeded = (sched == null) ? 24 : FetchPolicy.hourlySlotCount(
-            now, System.getClockTime().timeZoneOffset,
-            sched[0] as Number, sched[1] as Number);
+        if (sched == null) {
+            _oneCallNeeded = 24;
+        } else if (_fullHorizon) {
+            _oneCallNeeded = FetchPolicy.hourlySlotCount(
+                now, System.getClockTime().timeZoneOffset,
+                sched[0] as Number, sched[1] as Number);
+        } else {
+            _oneCallNeeded = FetchPolicy.nearSlotCount(
+                now, System.getClockTime().timeZoneOffset,
+                sched[0] as Number, sched[1] as Number);
+        }
         fetchOneCallPage();
     }
 
@@ -365,8 +398,7 @@ class OpenWeatherService {
 
     // Conditional 15min refinement: transition hour only,
     // 4 records, exactly 1 call, reserves against 500/day cap.
-    // Worst case every forecast cycle: +16 calls/day, total about
-    // 144-176/day, still under 500 cap.
+    // At most 1 extra call per forecast cycle, still under 500 cap.
     // Failure or cap keeps hourly result; no retry loop.
     hidden function fetchRefinePage() as Void {
         var remaining = _refineNeeded - _refineEntries.size();
@@ -429,8 +461,14 @@ class OpenWeatherService {
             }
         }
         Application.Storage.setValue("hourly_forecast", hf);
-        if (high != null) { Application.Storage.setValue("owm_forecast_high", high); }
-        if (low != null) { Application.Storage.setValue("owm_forecast_low", low); }
+        // Near segment preserves full-horizon high/low and tomorrow.
+        if (_fullHorizon) {
+            if (high != null) { Application.Storage.setValue("owm_forecast_high", high); }
+            if (low != null) { Application.Storage.setValue("owm_forecast_low", low); }
+        } else {
+            high = Application.Storage.getValue("owm_forecast_high") as Number?;
+            low = Application.Storage.getValue("owm_forecast_low") as Number?;
+        }
         var schedule = FetchPolicy.currentSchedule();
         var todayEnd = 0;
         if (schedule != null) {
@@ -440,14 +478,17 @@ class OpenWeatherService {
         if (RainForecast.isEnabled() && rainResult != null) {
             Application.Storage.setValue("rain_forecast", rainResult);
         }
-        if (RainForecast.isSmartTomorrowEnabled()) {
+        if (_fullHorizon && RainForecast.isSmartTomorrowEnabled()) {
             var now = Time.now().value(); var tz = System.getClockTime().timeZoneOffset;
             var tomorrow = (schedule == null)
                 ? RainForecast.tomorrowFromEntries(_oneCallEntries, now, tz)
                 : RainForecast.tomorrowFromEntriesInWindow(_oneCallEntries,
                     RainForecast.tomorrowWindowForSchedule(now, tz,
                         schedule[0] as Number, schedule[1] as Number));
-            if (tomorrow != null) { Application.Storage.setValue("tomorrow_weather", tomorrow); }
+            if (tomorrow != null) {
+                Application.Storage.setValue("tomorrow_weather", tomorrow);
+                Application.Storage.setValue("owm_tomorrow_last_update", now);
+            }
         }
         var cc = Application.Storage.getValue("current_conditions") as Dictionary?;
         if (cc != null && hf.size() > 0) {
@@ -763,6 +804,8 @@ class OpenWeatherService {
             }
             if (tomorrow != null) {
                 Application.Storage.setValue("tomorrow_weather", tomorrow);
+                Application.Storage.setValue("owm_tomorrow_last_update",
+                    Time.now().value());
             }
         }
         Application.Storage.setValue("owm_forecast_last_update",

@@ -7,16 +7,99 @@ import Toybox.UserProfile;
 
 (:background)
 class FetchPolicy {
-    // Pure interval decision. Hourly floor only stretches, never shortens
-    // a configured interval longer than an hour.
+    // Current weather is hourly (optimization 3): feels-like and
+    // condition refresh with the forecast cycle, not every configured
+    // 15 minutes. A configured interval longer than an hour still wins.
+    // Clear/no-precipitation and low-battery rules are subsumed by the
+    // hourly floor; parameters kept for call-site clarity/tests.
     static function effectiveInterval(configured as Number, battery as Float,
             charging as Boolean, condition as Number, rainWithin24h as Boolean) as Number {
-        var hourly = 3600;
-        if (configured > hourly) { hourly = configured; }
-        if (!charging && battery <= 20.0f) { return hourly; }
-        // Garmin condition 0 is clear. Anything else respects settings.
-        if (condition == 0 && !rainWithin24h) { return hourly; }
-        return configured;
+        return configured > 3600 ? configured : 3600;
+    }
+
+    // Adaptive forecast interval from the next precipitation transition
+    // (rain, snow, hail, sleet, thunderstorm, drizzle: wet definition is
+    // pop>=50, precipitation amount >0, or OWM id 200-699).
+    // transitionAt<=0 means no transition in stored horizon.
+    // <=2h: hourly. 2-6h: every 2h, capped so a fetch lands by
+    // transition-2h (then hourly takes over). >6h/none: every 4h,
+    // capped the same way when a transition is known.
+    // Configured interval longer than the adaptive base still wins.
+    static function adaptiveForecastInterval(now as Number,
+            transitionAt as Number, configured as Number) as Number {
+        var base = 14400;
+        if (transitionAt > 0) {
+            var until = transitionAt - now;
+            if (until <= 7200) { base = 3600; }
+            else if (until <= 21600) { base = 7200; }
+            if (until > 7200) {
+                var cap = until - 7200;
+                if (cap < base) { base = cap; }
+                if (base < 3600) { base = 3600; }
+            }
+        }
+        return configured > base ? configured : base;
+    }
+
+    // Earliest future precipitation transition from stored results:
+    // today rain_forecast kind 0/1, tomorrow precipitation start/end.
+    // 0 when none known. Past transitions are stale, treated as due
+    // soon by returning now (hourly) if any stored transition passed.
+    static function nextTransitionAt(now as Number) as Number {
+        var best = 0;
+        var rf = Application.Storage.getValue("rain_forecast") as Array?;
+        if (rf != null && rf.size() >= 2) {
+            var kind = rf[0] as Number;
+            var at = rf[1] as Number;
+            if (kind == 0 || kind == 1) {
+                if (at <= now) { return now; }
+                best = at;
+            }
+        }
+        var tomorrow = Application.Storage.getValue("tomorrow_weather") as Array?;
+        if (tomorrow != null && tomorrow.size() >= 7) {
+            var starts = [tomorrow[4] as Number, tomorrow[6] as Number] as Array;
+            for (var i = 0; i < starts.size(); i++) {
+                var t = starts[i] as Number;
+                if (t > now && (best == 0 || t < best)) { best = t; }
+            }
+        }
+        return best;
+    }
+
+    // Forecast plan: [due, fullHorizon].
+    // Full horizon (through tomorrow sleep) refreshes the tomorrow
+    // segment; it runs when forced, on first run, when no transition
+    // is known or it is >6h away (the 4h cadence, so tomorrow tail
+    // refreshes about 4x per 16h awake day), or when the stored
+    // tomorrow segment is stale/wrong-day (tomorrowFresh false).
+    // Near segment (today only) runs on the faster 1h/2h cadence
+    // while the tomorrow segment is fresh, preserving stored
+    // tomorrow_weather instead of refetching its tail hourly.
+    static function forecastPlan(now as Number, lastForecast as Number,
+            transitionAt as Number, configured as Number,
+            tomorrowFresh as Boolean, force as Boolean) as Array {
+        if (force || lastForecast <= 0) { return [true, true] as Array; }
+        var interval = adaptiveForecastInterval(now, transitionAt, configured);
+        if (!forecastDue(now, lastForecast, interval)) {
+            return [false, false] as Array;
+        }
+        var until = transitionAt > 0 ? transitionAt - now : 0;
+        var full = !tomorrowFresh || transitionAt <= 0 || until > 21600;
+        return [true, full] as Array;
+    }
+
+    // Near-segment hourly slots: through today sleep start, clamped
+    // 12-16 so hourly graph/high-low inputs stay useful in the
+    // evening without fetching the tomorrow tail.
+    static function nearSlotCount(now as Number, tzOffsetSec as Number,
+            sleepSec as Number, wakeSec as Number) as Number {
+        if (sleepSec < 0 || wakeSec < 0 || sleepSec == wakeSec) { return 24; }
+        var horizon = todaySleepStart(now, tzOffsetSec, sleepSec) - now;
+        var slots = (horizon + 3599) / 3600;
+        if (slots < 12) { slots = 12; }
+        if (slots > 16) { slots = 16; }
+        return slots;
     }
 
     // Resume epoch if now is in [sleepTime, wakeTime - 1h), else 0.
@@ -187,8 +270,8 @@ class FetchPolicy {
         return 455 + 944 * cnt;
     }
 
-    // Forecast 3h slots only hourly: max(configured, 3600), unless
-    // effective interval (clear / low battery) is longer.
+    // Legacy hourly floor, retained for tests/callers that need a
+    // plain floor. Adaptive cadence lives in forecastPlan above.
     static function forecastInterval(configured as Number,
             effective as Number) as Number {
         var interval = 3600;

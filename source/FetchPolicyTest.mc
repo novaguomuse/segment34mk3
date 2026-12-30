@@ -3,11 +3,13 @@ import Toybox.Test;
 
 (:test)
 function testFetchPolicyIntervals(logger as Test.Logger) as Boolean {
-    return FetchPolicy.effectiveInterval(900, 32.0f, false, 20, false) == 900
+    // Current weather hourly in all conditions (optimization 3);
+    // configured longer than an hour still wins.
+    return FetchPolicy.effectiveInterval(900, 32.0f, false, 20, false) == 3600
         && FetchPolicy.effectiveInterval(900, 32.0f, false, 0, false) == 3600
-        && FetchPolicy.effectiveInterval(900, 32.0f, false, 0, true) == 900
+        && FetchPolicy.effectiveInterval(900, 32.0f, false, 0, true) == 3600
         && FetchPolicy.effectiveInterval(900, 20.0f, false, 20, true) == 3600
-        && FetchPolicy.effectiveInterval(900, 20.0f, true, 20, true) == 900
+        && FetchPolicy.effectiveInterval(900, 20.0f, true, 20, true) == 3600
         && FetchPolicy.effectiveInterval(7200, 10.0f, false, 0, false) == 7200;
 }
 
@@ -170,4 +172,58 @@ function testHourlyTomorrowAndTransition(logger as Test.Logger) as Boolean {
     return tomorrow != null && (tomorrow as Array)[4] == midnight + 32 * 3600
         && (tomorrow as Array)[6] == midnight + 34 * 3600
         && res != null && (res as Array)[1] == midnight + 3600;
+}
+
+(:test)
+function testAdaptiveForecastInterval(logger as Test.Logger) as Boolean {
+    var now = 1000000;
+    // Precipitation transition (rain/snow/hail/etc) <=2h: hourly.
+    // 2-6h: 2h capped to land by transition-2h. >6h/none: 4h capped.
+    return FetchPolicy.adaptiveForecastInterval(now, now + 3600, 900) == 3600
+        && FetchPolicy.adaptiveForecastInterval(now, now + 7200, 900) == 3600
+        && FetchPolicy.adaptiveForecastInterval(now, now - 3600, 900) == 3600
+        && FetchPolicy.adaptiveForecastInterval(now, now + 3 * 3600, 900) == 3600
+        && FetchPolicy.adaptiveForecastInterval(now, now + 4 * 3600, 900) == 7200
+        && FetchPolicy.adaptiveForecastInterval(now, now + 6 * 3600, 900) == 7200
+        && FetchPolicy.adaptiveForecastInterval(now, now + 7 * 3600, 900) == 14400
+        && FetchPolicy.adaptiveForecastInterval(now, now + 12 * 3600, 900) == 14400
+        && FetchPolicy.adaptiveForecastInterval(now, 0, 900) == 14400
+        && FetchPolicy.adaptiveForecastInterval(now, now + 3600, 7200) == 7200
+        && FetchPolicy.adaptiveForecastInterval(now, 0, 7200) == 14400;
+}
+
+(:test)
+function testForecastPlanSegments(logger as Test.Logger) as Boolean {
+    var now = 1000000;
+    var last = now - 3600;
+    var near = FetchPolicy.forecastPlan(now, last, now + 3600, 900, true, false);
+    var nearStaleTomorrow = FetchPolicy.forecastPlan(
+        now, last, now + 3600, 900, false, false);
+    var notDue = FetchPolicy.forecastPlan(
+        now, now - 1800, now + 3600, 900, true, false);
+    var distant = FetchPolicy.forecastPlan(
+        now, now - 14400, now + 12 * 3600, 900, true, false);
+    var none = FetchPolicy.forecastPlan(now, now - 14400, 0, 900, true, false);
+    var forced = FetchPolicy.forecastPlan(now, now, now + 3600, 900, true, true);
+    var first = FetchPolicy.forecastPlan(now, 0, 0, 900, false, false);
+    var mid = FetchPolicy.forecastPlan(
+        now, now - 7200, now + 5 * 3600, 900, true, false);
+    return near[0] == true && near[1] == false
+        && nearStaleTomorrow[0] == true && nearStaleTomorrow[1] == true
+        && notDue[0] == false
+        && distant[0] == true && distant[1] == true
+        && none[0] == true && none[1] == true
+        && forced[0] == true && forced[1] == true
+        && first[0] == true && first[1] == true
+        && mid[0] == true && mid[1] == false;
+}
+
+(:test)
+function testNearSlotCount(logger as Test.Logger) as Boolean {
+    var midnight = 1798617600; var tz = -8 * 3600;
+    // 06:00 to sleep 22:00 = 16; 15:00 = 7 clamped 12; 21:00 clamped 12.
+    return FetchPolicy.nearSlotCount(midnight + 6 * 3600, tz, 22 * 3600, 7 * 3600) == 16
+        && FetchPolicy.nearSlotCount(midnight + 15 * 3600, tz, 22 * 3600, 7 * 3600) == 12
+        && FetchPolicy.nearSlotCount(midnight + 21 * 3600, tz, 22 * 3600, 7 * 3600) == 12
+        && FetchPolicy.nearSlotCount(midnight, tz, -1, 7 * 3600) == 24;
 }
