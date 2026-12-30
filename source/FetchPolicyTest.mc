@@ -140,8 +140,16 @@ function testHourlySlotCountAndEstimate(logger as Test.Logger) as Boolean {
     return FetchPolicy.hourlySlotCount(midnight + 15 * 3600, tz, 22 * 3600, 7 * 3600) == 31
         && FetchPolicy.hourlySlotCount(midnight + 6 * 3600, tz, 22 * 3600, 7 * 3600) == 40
         && FetchPolicy.hourlySlotCount(midnight, tz, -1, 7 * 3600) == 24
-        && FetchPolicy.estimatedOneCallBytes(10) == 4000
-        && FetchPolicy.estimatedOneCallBytes(20) == 7800;
+        && FetchPolicy.oneCallPageCnt() == 4
+        && FetchPolicy.oneCallPageCount(31) == 8
+        && FetchPolicy.oneCallPageCount(40) == 10
+        && FetchPolicy.oneCallPageCount(24) == 6
+        && FetchPolicy.oneCallPageCount(10) == 3
+        && FetchPolicy.oneCallPageCount(0) == 0
+        && FetchPolicy.estimatedOneCallBytes(3) == 3287
+        && FetchPolicy.estimatedOneCallBytes(4) == 4231
+        && FetchPolicy.estimatedOneCallBytes(5) == 5167
+        && FetchPolicy.estimatedOneCallBytes(20) == 19190;
 }
 
 (:test)

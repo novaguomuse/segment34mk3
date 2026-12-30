@@ -134,17 +134,17 @@ function testOneCallPageFixture(logger as Test.Logger) as Boolean {
              "weather" => [{"id" => 501, "main" => "Rain"}],
              "rain" => {"1h" => 2}}
         ],
-        "prev" => "https://api.openweathermap.org/data/4.0/onecall/timeline/1h?cnt=10&lat=37.6600&lon=-122.4100&start=" + (start - 36000).toString() + "&appid=KEY",
-        "next" => "https://api.openweathermap.org/data/4.0/onecall/timeline/1h?cnt=10&lat=37.6600&lon=-122.4100&start=" + (start + 7200).toString() + "&appid=KEY"
+        "prev" => "https://api.openweathermap.org/data/4.0/onecall/timeline/1h?cnt=4&lat=37.6600&lon=-122.4100&start=" + (start - 14400).toString() + "&appid=KEY",
+        "next" => "https://api.openweathermap.org/data/4.0/onecall/timeline/1h?cnt=4&lat=37.6600&lon=-122.4100&start=" + (start + 7200).toString() + "&appid=KEY"
     } as Dictionary;
-    var r = OpenWeatherService.parseOneCallPage(page, start, 0, 10);
+    var r = OpenWeatherService.parseOneCallPage(page, start, 0, 4);
     var entries = r[1] as Array;
     return r[0] == true && entries.size() == 2
         && (entries[0] as Dictionary)["precipitationChance"] == 0
         && (entries[1] as Dictionary)["precipitationChance"] == 100
         && (entries[1] as Dictionary)["temperature"] == 11
         && (entries[1] as Dictionary)["precipitationAmount"] == 2.0f
-        && r[2] == start + 7200 && r[3] == 10 && r[4] == start + 3600;
+        && r[2] == start + 7200 && r[3] == 4 && r[4] == start + 3600;
 }
 
 (:test)
@@ -158,18 +158,18 @@ function testOneCallDuplicateGapAndBadNext(logger as Test.Logger) as Boolean {
         {"dt" => start, "pop" => 0.1f},
         {"dt" => start + 7200, "pop" => 0.2f}]} as Dictionary;
     var badNext = {"data" => [{"dt" => start, "pop" => 0.1f}],
-        "next" => "https://example.com/data/4.0/onecall/timeline/1h?cnt=10&start=" + (start + 3600).toString()} as Dictionary;
+        "next" => "https://example.com/data/4.0/onecall/timeline/1h?cnt=4&start=" + (start + 3600).toString()} as Dictionary;
     var noProgress = {"data" => [{"dt" => start, "pop" => 0.1f}],
-        "next" => "https://api.openweathermap.org/data/4.0/onecall/timeline/1h?cnt=10&start=" + start.toString() + "&appid=KEY"} as Dictionary;
+        "next" => "https://api.openweathermap.org/data/4.0/onecall/timeline/1h?cnt=4&start=" + start.toString() + "&appid=KEY"} as Dictionary;
     var empty = {"data" => []} as Dictionary;
     var missingDt = {"data" => [{"pop" => 0.1f}]} as Dictionary;
-    return OpenWeatherService.parseOneCallPage(dup, start, 0, 10)[0] == true
-        && (OpenWeatherService.parseOneCallPage(dup, start, 0, 10)[1] as Array).size() == 2
-        && OpenWeatherService.parseOneCallPage(gap, start, 0, 10)[0] == false
-        && OpenWeatherService.parseOneCallPage(badNext, start, 0, 10)[2] == 0
-        && OpenWeatherService.parseOneCallPage(noProgress, start, 0, 10)[0] == false
-        && OpenWeatherService.parseOneCallPage(empty, start, 0, 10)[0] == false
-        && OpenWeatherService.parseOneCallPage(missingDt, start, 0, 10)[0] == false;
+    return OpenWeatherService.parseOneCallPage(dup, start, 0, 4)[0] == true
+        && (OpenWeatherService.parseOneCallPage(dup, start, 0, 4)[1] as Array).size() == 2
+        && OpenWeatherService.parseOneCallPage(gap, start, 0, 4)[0] == false
+        && OpenWeatherService.parseOneCallPage(badNext, start, 0, 4)[2] == 0
+        && OpenWeatherService.parseOneCallPage(noProgress, start, 0, 4)[0] == false
+        && OpenWeatherService.parseOneCallPage(empty, start, 0, 4)[0] == false
+        && OpenWeatherService.parseOneCallPage(missingDt, start, 0, 4)[0] == false;
 }
 
 (:test)
@@ -179,8 +179,8 @@ function testOneCallNextHourFirstSlot(logger as Test.Logger) as Boolean {
         {"dt" => start + 3600, "pop" => 0.5f},
         {"dt" => start + 7200, "pop" => 0.5f}]} as Dictionary;
     var late = {"data" => [{"dt" => start + 7200, "pop" => 0.5f}]} as Dictionary;
-    return OpenWeatherService.parseOneCallPage(page, start, 0, 10)[0] == true
-        && OpenWeatherService.parseOneCallPage(late, start, 0, 10)[0] == false;
+    return OpenWeatherService.parseOneCallPage(page, start, 0, 4)[0] == true
+        && OpenWeatherService.parseOneCallPage(late, start, 0, 4)[0] == false;
 }
 
 (:test)
@@ -208,16 +208,16 @@ function testRefine15SnowTransitionAndFixture(logger as Test.Logger) as Boolean 
          "weather" => [{"id" => 600, "main" => "Snow"}]},
         {"dt" => start + 1800, "temp" => 2, "pop" => 0,
          "weather" => [{"id" => 800, "main" => "Clear"}]}],
-        "next" => "https://api.openweathermap.org/data/4.0/onecall/timeline/15min?cnt=10&start=" + (start + 2700).toString() + "&appid=KEY"} as Dictionary;
-    var r = OpenWeatherService.parseOneCallPageStep(page, start, 0, 10, 900, "15min");
+        "next" => "https://api.openweathermap.org/data/4.0/onecall/timeline/15min?cnt=4&start=" + (start + 2700).toString() + "&appid=KEY"} as Dictionary;
+    var r = OpenWeatherService.parseOneCallPageStep(page, start, 0, 4, 900, "15min");
     var entries = r[1] as Array;
     var tr = OpenWeatherService.transitionFromEntries(entries, 0);
     var badNext = {"data" => [{"dt" => start, "pop" => 0}],
-        "next" => "https://api.openweathermap.org/data/4.0/onecall/timeline/1h?cnt=10&start=" + (start + 900).toString()} as Dictionary;
+        "next" => "https://api.openweathermap.org/data/4.0/onecall/timeline/1h?cnt=4&start=" + (start + 900).toString()} as Dictionary;
     return r[0] == true && entries.size() == 3
         && (entries[0] as Dictionary)["wet"] == 1
         && tr != null && tr[0] == 1 && tr[1] == start + 1800
-        && OpenWeatherService.parseOneCallPageStep(badNext, start, 0, 10, 900, "15min")[2] == 0;
+        && OpenWeatherService.parseOneCallPageStep(badNext, start, 0, 4, 900, "15min")[2] == 0;
 }
 
 (:test)

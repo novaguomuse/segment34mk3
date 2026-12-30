@@ -170,9 +170,21 @@ class FetchPolicy {
         return slots;
     }
 
-    // Estimate only: about 380B/hourly record + 200B envelope.
+    // Measured Dec 29, 2026 One Call hourly payloads: cnt3 3287B,
+    // cnt4 4231B, cnt5 5167B, cnt20 19190B. Proven device payload
+    // 4120B works, 11764B fails, so pages are cnt4. Formula fits
+    // measured points; weather fields can change actual bytes.
+    static function oneCallPageCnt() as Number { return 4; }
+    static function oneCallPageCount(slots as Number) as Number {
+        if (slots <= 0) { return 0; }
+        return (slots + 3) / 4;
+    }
     static function estimatedOneCallBytes(cnt as Number) as Number {
-        return 200 + 380 * cnt;
+        if (cnt == 3) { return 3287; }
+        if (cnt == 4) { return 4231; }
+        if (cnt == 5) { return 5167; }
+        if (cnt == 20) { return 19190; }
+        return 455 + 944 * cnt;
     }
 
     // Forecast 3h slots only hourly: max(configured, 3600), unless

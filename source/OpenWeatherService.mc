@@ -22,14 +22,14 @@ class OpenWeatherService {
     hidden var _oneCallPage as Number = 0;
     hidden var _oneCallLastT as Number = 0;
     hidden var _oneCallNextStart as Number = 0;
-    hidden var _oneCallNextCnt as Number = 10;
+    hidden var _oneCallNextCnt as Number = 4;
     hidden var _refineEntries as Array<Dictionary> = [] as Array<Dictionary>;
     hidden var _refineStart as Number = 0;
     hidden var _refineNeeded as Number = 0;
     hidden var _refinePage as Number = 0;
     hidden var _refineLastT as Number = 0;
     hidden var _refineNextStart as Number = 0;
-    hidden var _refineNextCnt as Number = 10;
+    hidden var _refineNextCnt as Number = 4;
     hidden var _hourlyRainResult as Array? = null;
 
     function initialize() {}
@@ -59,13 +59,15 @@ class OpenWeatherService {
     }
 
     hidden function fetchForecast() as Void {
-        // One Call hourly first, 10 records/page (est. about 4.0KB/page)
-        // to stay near proven 4.1KB payload. Any failure/cap falls back
-        // to existing dynamic 3h forecast below.
+        // One Call hourly first, 4 records/page. Measured cnt4 is
+        // 4231B, near proven 4120B; cnt10 would be about 9.9KB.
+        // 31-40 slots = 8-10 pages/cycle, about 128-160 calls/day
+        // at 16 forecast cycles. Any failure/cap falls back to
+        // existing dynamic free 3h forecast below.
         _oneCallEntries = [] as Array<Dictionary>;
         _oneCallPage = 0;
         _oneCallLastT = 0;
-        _oneCallNextCnt = 10;
+        _oneCallNextCnt = FetchPolicy.oneCallPageCnt();
         var now = Time.now().value();
         _oneCallStart = (now / 3600) * 3600;
         _oneCallNextStart = _oneCallStart;
@@ -90,12 +92,12 @@ class OpenWeatherService {
     hidden function fetchOneCallPage() as Void {
         var remaining = _oneCallNeeded - _oneCallEntries.size();
         if (remaining <= 0) { finishOneCall(); return; }
-        if (_oneCallPage >= 8) { fetchLegacyForecast(); return; }
+        if (_oneCallPage >= 12) { fetchLegacyForecast(); return; }
         if (!reserveOneCall()) { fetchLegacyForecast(); return; }
         var cnt = _oneCallNextCnt;
         if (cnt > remaining) { cnt = remaining; }
-        if (cnt > 10) { cnt = 10; }
-        if (cnt <= 0) { cnt = remaining < 10 ? remaining : 10; }
+        if (cnt > 4) { cnt = 4; }
+        if (cnt <= 0) { cnt = remaining < 4 ? remaining : 4; }
         Communications.makeWebRequest(
             "https://api.openweathermap.org/data/4.0/onecall/timeline/1h",
             { "lat" => _lat, "lon" => _lon, "appid" => _apiKey,
@@ -331,25 +333,27 @@ class OpenWeatherService {
             _refineNextStart = _refineStart;
             _refineNeeded = refineSlotCount(now,
                 (_hourlyRainResult as Array)[1] as Number);
-            _refineNextCnt = _refineNeeded;
+            _refineNextCnt = FetchPolicy.oneCallPageCnt();
             fetchRefinePage();
             return;
         }
         storeOneCall(_hourlyRainResult);
     }
 
-    // Conditional 15min refinement, one small page normally (<=10
-    // records, max 2 pages). Every page reserves against 500/day cap.
+    // Conditional 15min refinement, <=10 records at cnt4/page,
+    // max 3 pages. Every page reserves against 500/day cap.
+    // Worst case every forecast cycle: +48 calls/day, total about
+    // 176-208/day, still under 500 cap.
     // Failure or cap keeps hourly result; no retry loop.
     hidden function fetchRefinePage() as Void {
         var remaining = _refineNeeded - _refineEntries.size();
         if (remaining <= 0) { finishRefine(); return; }
-        if (_refinePage >= 2) { storeOneCall(_hourlyRainResult); return; }
+        if (_refinePage >= 3) { storeOneCall(_hourlyRainResult); return; }
         if (!reserveOneCall()) { storeOneCall(_hourlyRainResult); return; }
         var cnt = _refineNextCnt;
         if (cnt > remaining) { cnt = remaining; }
-        if (cnt > 10) { cnt = 10; }
-        if (cnt <= 0) { cnt = remaining < 10 ? remaining : 10; }
+        if (cnt > 4) { cnt = 4; }
+        if (cnt <= 0) { cnt = remaining < 4 ? remaining : 4; }
         Communications.makeWebRequest(
             "https://api.openweathermap.org/data/4.0/onecall/timeline/15min",
             { "lat" => _lat, "lon" => _lon, "appid" => _apiKey,
