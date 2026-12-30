@@ -14,7 +14,7 @@ Upstream store listing: https://apps.garmin.com/apps/7f69a012-cfba-4519-879c-92f
 - Smart weather today line, 17 characters: current condition plus precipitation start/end.
 - Precipitation includes rain, snow, hail, sleet, drizzle, and thunderstorm.
 - OpenWeatherMap provider uses OpenWeatherMap only. No Open-Meteo calls in that path.
-- One Call hourly forecast through tomorrow sleep start.
+- Everything One Call by default: current endpoint at configured interval, hourly forecast through tomorrow sleep start, conditional 15-minute refinement. Free current/3-hour endpoints only on One Call failure, unavailable, or 500/day code cap.
 - Conditional One Call 15-minute refinement when a precipitation transition is within 2 hours. Fetches only the transition hour, 4 records, 1 call.
 - One Call pages use `cnt=4` from measured payloads: cnt3 3,287B, cnt4 4,231B, cnt5 5,167B, cnt20 19,190B.
 - Code cap: 500 One Call calls per UTC day, counting every page. Fallback to free 3-hour forecast at cap or on One Call failure.
@@ -33,7 +33,7 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ### v1.0.8 (pending, unreleased)
 - Fix smart weather today suffix after evening: precipitation transition scans full horizon beyond tonight sleep, near fetches preserve stored tomorrow transition, example `MIST RAIN 13H`.
-- Line2 condition always from current endpoint when available, never stale hourly slot; current refreshed at configured interval (15 minutes non-clear) independent of adaptive forecast.
+- Line2 condition always from current endpoint when available, never stale hourly slot; current via One Call current endpoint at configured interval (15 minutes non-clear, counts 500/day cap) independent of adaptive forecast; free endpoints only failure/cap.
 
 ### v1.0.7
 - Weather optimizations: adaptive forecast interval, tomorrow segment every 4 hours, current weather hourly, visual-only settings save does not force forecast.

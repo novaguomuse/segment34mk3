@@ -258,6 +258,12 @@ function testRefine15TransitionHourOnly(logger as Test.Logger) as Boolean {
         && none[0] == 0 && none[1] == start + 3600;
 }
 
+function makeTransitionEntry(t as Number, wet as Number, pop as Number) as Dictionary {
+    var e = {} as Dictionary;
+    e["forecastTime"] = t; e["wet"] = wet; e["precipitationChance"] = pop;
+    return e;
+}
+
 (:test)
 function testEveningMistRainTomorrowTransition(logger as Test.Logger) as Boolean {
     // Dec 29 18:12 PST, mist/dry tonight, rain tomorrow 07:00.
@@ -266,8 +272,7 @@ function testEveningMistRainTomorrowTransition(logger as Test.Logger) as Boolean
     var start = 1798596000;
     var entries = [] as Array<Dictionary>;
     for (var i = 0; i < 12; i++) {
-        entries.add({"forecastTime" => start + i * 3600, "wet" => 0,
-            "precipitationChance" => 20} as Dictionary);
+        entries.add(makeTransitionEntry(start + i * 3600, 0, 20));
     }
     var tomorrow = [1798617600, 0, 0, 80, start + 13 * 3600, 3, 0] as Array;
     var tr = OpenWeatherService.resolveTransition(entries, tomorrow, null, now, 3600);
@@ -282,8 +287,7 @@ function testWetTonightDryTomorrowBeyondSleep(logger as Test.Logger) as Boolean 
     var start = 1798596000;
     var entries = [] as Array<Dictionary>;
     for (var i = 0; i < 20; i++) {
-        entries.add({"forecastTime" => start + i * 3600,
-            "wet" => i < 14 ? 1 : 0, "precipitationChance" => i < 14 ? 80 : 10} as Dictionary);
+        entries.add(makeTransitionEntry(start + i * 3600, i < 14 ? 1 : 0, i < 14 ? 80 : 10));
     }
     var tr = OpenWeatherService.resolveTransition(entries, null, null, start, 3600);
     var line = WeatherDisplayHelper.formatSmartWeatherLine(500, 14, tr, start);
@@ -297,10 +301,8 @@ function testNearFetchStoredTomorrowAndExisting(logger as Test.Logger) as Boolea
     var dry = [] as Array<Dictionary>;
     var wet = [] as Array<Dictionary>;
     for (var i = 0; i < 12; i++) {
-        dry.add({"forecastTime" => now + i * 3600, "wet" => 0,
-            "precipitationChance" => 10} as Dictionary);
-        wet.add({"forecastTime" => now + i * 3600, "wet" => 1,
-            "precipitationChance" => 80} as Dictionary);
+        dry.add(makeTransitionEntry(now + i * 3600, 0, 10));
+        wet.add(makeTransitionEntry(now + i * 3600, 1, 80));
     }
     var tomorrow = [now, 0, 0, 90, now + 13 * 3600, 4, now + 15 * 3600] as Array;
     var rain = OpenWeatherService.resolveTransition(dry, tomorrow, null, now, 3600);
@@ -324,10 +326,24 @@ function testNoTransitionFullHorizon(logger as Test.Logger) as Boolean {
     var now = 1000000;
     var entries = [] as Array<Dictionary>;
     for (var i = 0; i < 31; i++) {
-        entries.add({"forecastTime" => now + i * 3600, "wet" => 0,
-            "precipitationChance" => 10} as Dictionary);
+        entries.add(makeTransitionEntry(now + i * 3600, 0, 10));
     }
     var tr = OpenWeatherService.resolveTransition(entries, null, null, now, 3600);
     return tr != null && tr[0] == 2
         && WeatherDisplayHelper.formatSmartWeatherLine(701, 8, tr, now).equals("MIST");
+}
+
+(:test)
+function testOneCallCurrentParseLightRain(logger as Test.Logger) as Boolean {
+    var rec = {} as Dictionary;
+    rec["dt"] = 1798596900; rec["temp"] = 12.8f; rec["feels_like"] = 12.0f;
+    rec["humidity"] = 88; rec["uvi"] = 0.1f;
+    rec["wind_speed"] = 3.0f; rec["wind_deg"] = 180;
+    var rain = {} as Dictionary; rain["1h"] = 0.75f; rec["rain"] = rain;
+    var w = {} as Dictionary; w["id"] = 500; rec["weather"] = [w] as Array;
+    var data = {} as Dictionary; data["data"] = [rec] as Array;
+    var cc = OpenWeatherService.parseOneCallCurrent(data);
+    return cc != null && (cc as Dictionary)["owmConditionId"] == 500
+        && (cc as Dictionary)["precipitationAmount"] == 0.75f
+        && OpenWeatherService.parseOneCallCurrent({} as Dictionary) == null;
 }

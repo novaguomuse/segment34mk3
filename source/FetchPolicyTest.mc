@@ -231,14 +231,16 @@ function testNearSlotCount(logger as Test.Logger) as Boolean {
 (:test)
 function testTomorrowSnowWetByCondition(logger as Test.Logger) as Boolean {
     var midnight = 1798617600;
-    var entries = [
-        {"forecastTime" => midnight + 30 * 3600, "precipitationChance" => 20,
-         "condition" => 16, "owmConditionId" => 600, "wet" => 1} as Dictionary,
-        {"forecastTime" => midnight + 31 * 3600, "precipitationChance" => 20,
-         "condition" => 16, "owmConditionId" => 600, "wet" => 1} as Dictionary,
-        {"forecastTime" => midnight + 32 * 3600, "precipitationChance" => 10,
-         "condition" => 0, "owmConditionId" => 800, "wet" => 0} as Dictionary
-    ] as Array<Dictionary>;
+    var entries = [] as Array<Dictionary>;
+    for (var i = 0; i < 3; i++) {
+        var e = {} as Dictionary;
+        e["forecastTime"] = midnight + (30 + i) * 3600;
+        e["precipitationChance"] = i < 2 ? 20 : 10;
+        e["condition"] = i < 2 ? 16 : 0;
+        e["owmConditionId"] = i < 2 ? 600 : 800;
+        e["wet"] = i < 2 ? 1 : 0;
+        entries.add(e);
+    }
     var tomorrow = RainForecast.tomorrowFromEntriesInWindow(entries,
         RainForecast.tomorrowWindowForSchedule(midnight + 15 * 3600,
             -8 * 3600, 22 * 3600, 7 * 3600));

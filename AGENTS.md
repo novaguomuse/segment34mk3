@@ -142,4 +142,5 @@ Without `as Dictionary`, the Monkey C compiler (`FunctionTypeChecker` / `Control
 On branch `personal/fr970-owm-fixed`, update `README.md` changelog with every new beta version before or with the beta upload commit. Keep README concise, beta-only/personal-use, Forerunner 970 only, no personal names, no secrets or API keys.
 
 ### Smart weather invariant
-Line2 first-part condition always comes from the current-conditions endpoint when available, never a stale hourly forecast slot. Current weather refreshes at the configured/effective interval independent of adaptive forecast cadence. Precipitation transition scans the full horizon beyond tonight sleep; near fetches preserve stored tomorrow transition.
+Line2 first-part condition always comes from the One Call current endpoint when available, never a stale hourly forecast slot. Current weather refreshes at the configured/effective interval independent of adaptive forecast cadence. Precipitation transition scans the full horizon beyond tonight sleep; near fetches preserve stored tomorrow transition.
+ Free current/3-hour endpoints are fallback only on One Call failure, unavailable, or code cap.
