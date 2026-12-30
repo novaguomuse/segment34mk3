@@ -231,7 +231,7 @@ function testNearSlotCount(logger as Test.Logger) as Boolean {
 (:test)
 function testTomorrowSnowWetByCondition(logger as Test.Logger) as Boolean {
     var midnight = 1798617600;
-    var entries = [] as Array<Dictionary>;
+    var entries = [] as Array;
     for (var i = 0; i < 3; i++) {
         var e = {} as Dictionary;
         e["forecastTime"] = midnight + (30 + i) * 3600;

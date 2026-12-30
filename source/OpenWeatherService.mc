@@ -17,14 +17,14 @@ class OpenWeatherService {
     hidden var _fallbackTried as Boolean = false;
     hidden var _forecastDue as Boolean = true;
     hidden var _fullHorizon as Boolean = true;
-    hidden var _oneCallEntries as Array<Dictionary> = [] as Array<Dictionary>;
+    hidden var _oneCallEntries as Array = [] as Array;
     hidden var _oneCallStart as Number = 0;
     hidden var _oneCallNeeded as Number = 0;
     hidden var _oneCallPage as Number = 0;
     hidden var _oneCallLastT as Number = 0;
     hidden var _oneCallNextStart as Number = 0;
     hidden var _oneCallNextCnt as Number = 4;
-    hidden var _refineEntries as Array<Dictionary> = [] as Array<Dictionary>;
+    hidden var _refineEntries as Array = [] as Array;
     hidden var _refineStart as Number = 0;
     hidden var _refineNeeded as Number = 0;
     hidden var _refinePage as Number = 0;
@@ -94,7 +94,7 @@ class OpenWeatherService {
         var parsed = parseOneCallPageStep(data as Dictionary,
             (dt as Numeric).toNumber(), 0, 1, 3600, "current");
         if (!(parsed[0] as Boolean)) { fetchFreeCurrentFallback(); return; }
-        var entries = parsed[1] as Array<Dictionary>;
+        var entries = parsed[1] as Array;
         if (entries.size() == 0
                 || entries[0].get("owmConditionId") == null) {
             fetchFreeCurrentFallback(); return;
@@ -130,7 +130,7 @@ class OpenWeatherService {
         // near segment 12-16 slots = 3-4 pages on 1h/2h cadence
         // while tomorrow segment is fresh. Any failure/cap falls
         // back to free 3h forecast fallback below.
-        _oneCallEntries = [] as Array<Dictionary>;
+        _oneCallEntries = [] as Array;
         _oneCallPage = 0;
         _oneCallLastT = 0;
         _oneCallNextCnt = FetchPolicy.oneCallPageCnt();
@@ -201,10 +201,10 @@ class OpenWeatherService {
     static function parseOneCallPageStep(data as Dictionary, expectedStart as Number,
             lastDt as Number, maxEntries as Number, stepSec as Number,
             segment as String) as Array {
-        var fail = [false, [] as Array<Dictionary>, 0, 0, lastDt] as Array;
+        var fail = [false, [] as Array, 0, 0, lastDt] as Array;
         var list = data.get("data") as Array?;
         if (list == null || list.size() == 0) { return fail; }
-        var entries = [] as Array<Dictionary>;
+        var entries = [] as Array;
         var expected = expectedStart;
         var last = lastDt;
         for (var i = 0; i < list.size() && entries.size() < maxEntries; i++) {
@@ -324,7 +324,7 @@ class OpenWeatherService {
 
     // First wet/dry transition from parsed One Call entries, or null.
     // Wet includes rain and snow condition ids, precip amount, pop>=50.
-    static function transitionFromEntries(entries as Array<Dictionary>,
+    static function transitionFromEntries(entries as Array,
             horizonEnd as Number) as Array? {
         var startWet = null as Boolean?;
         for (var i = 0; i < entries.size(); i++) {
@@ -359,8 +359,8 @@ class OpenWeatherService {
     // fetches may end before transition: preserve existing full-horizon
     // transition beyond near coverage, else use stored tomorrow
     // precipitation start/end. No sleep cutoff.
-    static function resolveTransition(entries as Array<Dictionary>, tomorrow as Array<Number>?,
-            existing as Array<Number>?, now as Number, slotSec as Number) as Array<Number>? {
+    static function resolveTransition(entries as Array, tomorrow as Array?,
+            existing as Array?, now as Number, slotSec as Number) as Array? {
         var found = transitionFromEntries(entries, 0);
         if (found != null) { return found; }
         if (entries.size() == 0) { return null; }
@@ -381,10 +381,10 @@ class OpenWeatherService {
             var at2 = (tomorrow[startWet ? 6 : 4] as Number);
             if (at2 > now && at2 > lastT) {
                 var pop = startWet ? 0 : tomorrow[3] as Number;
-                return [wantKind, at2, pop] as Array<Number>;
+                return [wantKind, at2, pop] as Array;
             }
         }
-        return [startWet ? 3 : 2, lastT + slotSec, 0] as Array<Number>;
+        return [startWet ? 3 : 2, lastT + slotSec, 0] as Array;
     }
 
     static function shouldRefine15(transition as Array?, now as Number) as Boolean {
@@ -404,7 +404,7 @@ class OpenWeatherService {
 
     // First 15min slot flipped from hourly start state. No flip in
     // transition hour means transition remains at hourly boundary.
-    static function refinedTransition(entries as Array<Dictionary>,
+    static function refinedTransition(entries as Array,
             hourly as Array) as Array {
         var kind = hourly[0] as Number;
         var startWet = kind == 1;
@@ -432,7 +432,7 @@ class OpenWeatherService {
         var parsed = parseOneCallPage(data as Dictionary, expected,
             _oneCallLastT, remaining);
         if (!(parsed[0] as Boolean)) { fetchFreeForecastFallback(); return; }
-        var entries = parsed[1] as Array<Dictionary>;
+        var entries = parsed[1] as Array;
         for (var i = 0; i < entries.size(); i++) { _oneCallEntries.add(entries[i]); }
         _oneCallLastT = parsed[4] as Number;
         _oneCallPage++;
@@ -450,14 +450,14 @@ class OpenWeatherService {
         // cutoff. Near horizon: preserve stored tomorrow/existing
         // transition beyond near coverage for Line2 suffix.
         var tomorrow = _fullHorizon ? null
-            : Application.Storage.getValue("tomorrow_weather") as Array<Number>?;
+            : Application.Storage.getValue("tomorrow_weather") as Array?;
         var existing = _fullHorizon ? null
-            : Application.Storage.getValue("rain_forecast") as Array<Number>?;
+            : Application.Storage.getValue("rain_forecast") as Array?;
         _hourlyRainResult = resolveTransition(_oneCallEntries, tomorrow,
             existing, Time.now().value(), 3600);
         var now = Time.now().value();
         if (RainForecast.isEnabled() && shouldRefine15(_hourlyRainResult, now)) {
-            _refineEntries = [] as Array<Dictionary>;
+            _refineEntries = [] as Array;
             _refinePage = 0;
             _refineLastT = 0;
             _refineStart = refineStart(
@@ -504,7 +504,7 @@ class OpenWeatherService {
         var parsed = parseOneCallPageStep(data as Dictionary, expected,
             _refineLastT, remaining, 900, "15min");
         if (!(parsed[0] as Boolean)) { storeOneCall(_hourlyRainResult); return; }
-        var entries = parsed[1] as Array<Dictionary>;
+        var entries = parsed[1] as Array;
         for (var i = 0; i < entries.size(); i++) { _refineEntries.add(entries[i]); }
         _refineLastT = parsed[4] as Number;
         _refinePage++;
@@ -525,7 +525,7 @@ class OpenWeatherService {
     }
 
     hidden function storeOneCall(rainResult as Array?) as Void {
-        var hf = [] as Array<Dictionary>;
+        var hf = [] as Array;
         var high = null as Number?; var low = null as Number?;
         for (var i = 0; i < _oneCallEntries.size(); i++) {
             if (i < 8) { hf.add(_oneCallEntries[i]); }
@@ -756,8 +756,8 @@ class OpenWeatherService {
 
         var size = list.size();
         var hfCount = (size < 8) ? size : 8;
-        var hf_data = [] as Array<Dictionary>;
-        var allEntries = [] as Array<Dictionary>;
+        var hf_data = [] as Array;
+        var allEntries = [] as Array;
         for (var i = 0; i < size; i++) {
             var entry = list[i] as Dictionary;
             var tmp = {} as Dictionary;
@@ -868,8 +868,8 @@ class OpenWeatherService {
             // Full free-fallback horizon, no today-sleep cutoff. Stored
             // tomorrow/existing only beyond fetched coverage.
             var storedTomorrow = tomorrow != null ? tomorrow
-                : Application.Storage.getValue("tomorrow_weather") as Array<Number>?;
-            var existing = Application.Storage.getValue("rain_forecast") as Array<Number>?;
+                : Application.Storage.getValue("tomorrow_weather") as Array?;
+            var existing = Application.Storage.getValue("rain_forecast") as Array?;
             var rfRes = resolveTransition(allEntries, storedTomorrow,
                 existing, now, 10800);
             if (rfRes != null) {
