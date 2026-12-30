@@ -99,7 +99,7 @@ class OpenWeatherService {
                 || entries[0].get("owmConditionId") == null) {
             fetchFreeCurrentFallback(); return;
         }
-        var cc = entries[0];
+        var cc = entries[0] as Dictionary;
         cc["observationTime"] = cc.get("forecastTime");
         storeCurrent(cc);
     }
@@ -449,10 +449,12 @@ class OpenWeatherService {
         // Full horizon: scan through tomorrow sleep, no today-sleep
         // cutoff. Near horizon: preserve stored tomorrow/existing
         // transition beyond near coverage for Line2 suffix.
-        var tomorrow = _fullHorizon ? null
-            : Application.Storage.getValue("tomorrow_weather") as Array?;
-        var existing = _fullHorizon ? null
-            : Application.Storage.getValue("rain_forecast") as Array?;
+        var tomorrow = null as Array?;
+        var existing = null as Array?;
+        if (!_fullHorizon) {
+            tomorrow = Application.Storage.getValue("tomorrow_weather") as Array?;
+            existing = Application.Storage.getValue("rain_forecast") as Array?;
+        }
         _hourlyRainResult = resolveTransition(_oneCallEntries, tomorrow,
             existing, Time.now().value(), 3600);
         var now = Time.now().value();
@@ -867,8 +869,10 @@ class OpenWeatherService {
         if (RainForecast.isEnabled()) {
             // Full free-fallback horizon, no today-sleep cutoff. Stored
             // tomorrow/existing only beyond fetched coverage.
-            var storedTomorrow = tomorrow != null ? tomorrow
-                : Application.Storage.getValue("tomorrow_weather") as Array?;
+            var storedTomorrow = tomorrow;
+            if (storedTomorrow == null) {
+                storedTomorrow = Application.Storage.getValue("tomorrow_weather") as Array?;
+            }
             var existing = Application.Storage.getValue("rain_forecast") as Array?;
             var rfRes = resolveTransition(allEntries, storedTomorrow,
                 existing, now, 10800);
