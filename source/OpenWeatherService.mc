@@ -80,66 +80,28 @@ class OpenWeatherService {
         );
     }
 
-    static function parseOneCallCurrent(data as Dictionary) as Dictionary? {
-        var list = data.get("data") as Array?;
-        if (list == null || list.size() == 0) { return null; }
-        var e = list[0] as Dictionary;
-        var cc = {} as Dictionary;
-        if (e.get("temp") != null) {
-            cc["temperature"] = Math.round(
-                (e.get("temp") as Numeric).toFloat()).toNumber();
-        }
-        if (e.get("feels_like") != null) {
-            cc["feelsLikeTemperature"] =
-                (e.get("feels_like") as Numeric).toFloat();
-        }
-        if (e.get("humidity") != null) {
-            cc["relativeHumidity"] = (e.get("humidity") as Numeric).toNumber();
-        }
-        if (e.get("wind_speed") != null) {
-            cc["windSpeed"] = (e.get("wind_speed") as Numeric).toFloat();
-        }
-        if (e.get("wind_deg") != null) {
-            cc["windBearing"] = (e.get("wind_deg") as Numeric).toNumber();
-        }
-        if (e.get("wind_gust") != null) {
-            cc["windGust"] = (e.get("wind_gust") as Numeric).toFloat();
-        }
-        if (e.get("uvi") != null) {
-            cc["uvIndex"] = (e.get("uvi") as Numeric).toFloat();
-        }
-        var precip = 0.0f;
-        var rain = e.get("rain") as Dictionary?;
-        if (rain != null && rain.get("1h") != null) {
-            precip += (rain.get("1h") as Numeric).toFloat();
-        }
-        var snow = e.get("snow") as Dictionary?;
-        if (snow != null && snow.get("1h") != null) {
-            precip += (snow.get("1h") as Numeric).toFloat();
-        }
-        if (precip > 0.0f) { cc["precipitationAmount"] = precip; }
-        var weather = e.get("weather") as Array?;
-        if (weather != null && weather.size() > 0) {
-            var id = (weather[0] as Dictionary).get("id");
-            if (id != null) {
-                cc["owmConditionId"] = (id as Numeric).toNumber();
-                cc["condition"] = owmCodeToGarmin((id as Numeric).toNumber());
-            }
-        }
-        if (e.get("dt") != null) {
-            cc["observationTime"] = (e.get("dt") as Numeric).toNumber();
-        }
-        return cc.get("owmConditionId") == null ? null : cc;
-    }
-
     function onOneCallCurrentResponse(responseCode as Number,
             data as Dictionary?) as Void {
         if (responseCode != 200 || data == null) {
             fetchFreeCurrentFallback(); return;
         }
-        var cc = parseOneCallCurrent(data as Dictionary);
-        if (cc == null) { fetchFreeCurrentFallback(); return; }
-        storeCurrent(cc as Dictionary);
+        var list = (data as Dictionary).get("data") as Array?;
+        if (list == null || list.size() == 0) {
+            fetchFreeCurrentFallback(); return;
+        }
+        var dt = (list[0] as Dictionary).get("dt");
+        if (dt == null) { fetchFreeCurrentFallback(); return; }
+        var parsed = parseOneCallPageStep(data as Dictionary,
+            (dt as Numeric).toNumber(), 0, 1, 3600, "current");
+        if (!(parsed[0] as Boolean)) { fetchFreeCurrentFallback(); return; }
+        var entries = parsed[1] as Array<Dictionary>;
+        if (entries.size() == 0
+                || entries[0].get("owmConditionId") == null) {
+            fetchFreeCurrentFallback(); return;
+        }
+        var cc = entries[0];
+        cc["observationTime"] = cc.get("forecastTime");
+        storeCurrent(cc);
     }
 
     hidden function storeCurrent(cc_data as Dictionary) as Void {
@@ -271,6 +233,10 @@ class OpenWeatherService {
             }
             var temp = (e as Dictionary).get("temp");
             if (temp != null) { tmp["temperature"] = Math.round((temp as Numeric).toFloat()).toNumber(); }
+            var feels = (e as Dictionary).get("feels_like");
+            if (feels != null) { tmp["feelsLikeTemperature"] = (feels as Numeric).toFloat(); }
+            var humidity = (e as Dictionary).get("humidity");
+            if (humidity != null) { tmp["relativeHumidity"] = (humidity as Numeric).toNumber(); }
             var ws = (e as Dictionary).get("wind_speed");
             if (ws != null) { tmp["windSpeed"] = (ws as Numeric).toFloat(); }
             var wd = (e as Dictionary).get("wind_deg");

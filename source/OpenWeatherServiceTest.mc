@@ -342,8 +342,10 @@ function checkOneCallCurrentParseLightRain() as Boolean {
     var rain = {} as Dictionary; rain["1h"] = 0.75f; rec["rain"] = rain;
     var w = {} as Dictionary; w["id"] = 500; rec["weather"] = [w] as Array;
     var data = {} as Dictionary; data["data"] = [rec] as Array;
-    var cc = OpenWeatherService.parseOneCallCurrent(data);
-    return cc != null && (cc as Dictionary)["owmConditionId"] == 500
-        && (cc as Dictionary)["precipitationAmount"] == 0.75f
-        && OpenWeatherService.parseOneCallCurrent({} as Dictionary) == null;
+    var parsed = OpenWeatherService.parseOneCallPageStep(
+        data, 1798596900, 0, 1, 3600, "current");
+    var entries = parsed[1] as Array<Dictionary>;
+    return parsed[0] == true && entries.size() == 1
+        && entries[0]["owmConditionId"] == 500
+        && entries[0]["precipitationAmount"] == 0.75f;
 }
