@@ -31,7 +31,7 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
-### v1.0.9 (pending, unreleased)
+### v1.0.9
 - Fix Line2 suffix disappearing after precipitation starts: store up to 4 transitions, resolve from current wet/dry state, display first future transition matching current condition, example `HVY RAIN DRY 8H`. Current/forecast state mismatch forces a throttled forecast refresh.
 
 ### v1.0.8
