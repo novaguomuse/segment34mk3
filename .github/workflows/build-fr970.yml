@@ -105,16 +105,16 @@ jobs:
           sed -i 's|<property id="pressToOpenBottomRight" type="number">0</property>|<property id="pressToOpenBottomRight" type="number">22</property>|' resources/settings/properties.xml
           sed -i 's|<property id="weatherFormat2" type="string">c</property>|<property id="weatherFormat2" type="string">p, x</property>|' resources/settings/properties.xml
           mkdir -p out
-          java -Xms1g -Dfile.encoding=UTF-8 -jar "$SDK/bin/monkeybrains.jar" \
+          java -Xms1g -Xmx4g -Dfile.encoding=UTF-8 -jar "$SDK/bin/monkeybrains.jar" \
             -o out/Segment34Mk3-fr970-fixed.prg -f monkey.jungle \
             -y /tmp/developer_key.der -d fr970 -w -r
-          java -Xms1g -Dfile.encoding=UTF-8 -jar "$SDK/bin/monkeybrains.jar" \
+          java -Xms1g -Xmx4g -Dfile.encoding=UTF-8 -jar "$SDK/bin/monkeybrains.jar" \
             -o out/Segment34Mk3-fr970-test.prg -f monkey.jungle \
             -y /tmp/developer_key.der -d fr970 -w --unit-test
           sed -i 's/455e8e12-100c-47b5-821d-2d3061bfa853/9ac5d852-e4a4-4d52-b709-a5db34e62711/' manifest.xml
           python3 -c "import re; s=open('manifest.xml').read(); s=re.sub(r'\s*<iq:product id=\"(?!fr970\")[^\"]+\"/>', '', s); open('manifest.xml','w').write(s)"
           grep -c 'iq:product' manifest.xml
-          java -Xms1g -Dfile.encoding=UTF-8 -jar "$SDK/bin/monkeybrains.jar" \
+          java -Xms1g -Xmx4g -Dfile.encoding=UTF-8 -jar "$SDK/bin/monkeybrains.jar" \
             -o out/Segment34Mk3-fr970-beta.iq -f monkey.jungle \
             -y /tmp/developer_key.der -e -w -r
           sha256sum out/*.prg out/*.iq
