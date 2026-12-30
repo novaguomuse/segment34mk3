@@ -211,7 +211,7 @@ function testSmartWeatherTransitionBoundaries(logger as Test.Logger) as Boolean 
     return mins.equals("LT RAIN DRY 45M")
         && at24.equals("CLEAR RAIN 24H")
         && past24.equals("CLEAR RAIN 25H")
-        && past40.equals("CLEAR")
+        && past40.equals("CLEAR RAIN 41H")
         && past.equals("CLEAR")
         && fallback.equals("OVERCAST CLOUDS");
 }
@@ -278,4 +278,42 @@ function testSmartWeatherMinuteCaps(logger as Test.Logger) as Boolean {
         && dry90.equals("RAIN DRY 90M")
         && rain120.equals("SCAT RAIN 120M")
         && snow45.equals("SNOW DRY 45M");
+}
+
+(:test)
+function testLineBlankQaMatrix(logger as Test.Logger) as Boolean {
+    var now = 1000000;
+    var day = 1798617600;
+    // Line2: unsorted earliest, exact 48h, 48h+1, wet flag/amount state,
+    // null-id wet Garmin condition, corrupt triples skipped.
+    var unsorted = WeatherDisplayHelper.formatSmartWeatherLine(
+        500, 14, [1, now + 72 * 3600, 0, 0, now + 5 * 3600, 80,
+        1, now + 8 * 3600, 0], now);
+    var exact48 = WeatherDisplayHelper.formatSmartWeatherLine(
+        800, 0, [0, now + 48 * 3600, 80], now);
+    var past48 = WeatherDisplayHelper.formatSmartWeatherLine(
+        800, 0, [0, now + 48 * 3600 + 1, 80], now);
+    var mistWet = WeatherDisplayHelper.formatSmartWeatherLineWet(
+        701, 8, [1, now + 3 * 3600, 0], now, 1);
+    var garminWet = WeatherDisplayHelper.formatSmartWeatherLine(
+        null, 49, [1, now + 3 * 3600, 0], now);
+    var corrupt = WeatherDisplayHelper.formatSmartWeatherLine(
+        800, 0, [99, now + 3600, 0, 0, now + 2 * 3600, 80], now);
+    // Line1: short/corrupt/wrong-day blank, valid condition indices
+    // 24-53 named, corrupt rain start ignored.
+    var shortBlank = WeatherDisplayHelper.formatTomorrowWeatherLine(
+        [day, 0, 0], day, -28800);
+    var sleet = WeatherDisplayHelper.formatTomorrowWeatherLine(
+        [day, 0, 0, 0, 0, 50], day, -28800);
+    var badStart = WeatherDisplayHelper.formatTomorrowWeatherLine(
+        [day, 0, 0, 0, day - 3600, 0], day, -28800);
+    return unsorted.equals("HVY RAIN DRY 8H")
+        && exact48.equals("CLEAR RAIN 48H")
+        && past48.equals("CLEAR")
+        && mistWet.equals("MIST DRY 3H")
+        && garminWet.equals("FRZ RAIN DRY 3H")
+        && corrupt.equals("CLEAR RAIN 2H")
+        && shortBlank.equals("")
+        && sleet.equals("TMRW SLEET")
+        && badStart.equals("TMRW CLEAR");
 }

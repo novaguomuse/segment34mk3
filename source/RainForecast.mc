@@ -13,7 +13,7 @@ class RainForecast {
     function initialize() {}
 
     // feed(t, pop) -> true once a first transition is known.
-    // Callers should keep feeding: up to 4 transitions are stored as
+    // Callers should keep feeding: up to 8 transitions are stored as
     // [kind, at, pop, kind2, at2, pop2, ...] so Line2 still has the
     // next dry/rain suffix after the first transition time passes.
     function feed(t as Number, pop as Number) as Boolean {
@@ -26,10 +26,12 @@ class RainForecast {
         if (t <= _lastT) { return _transitions.size() > 0; }
         _lastT = t;
         var wet = (pop >= THRESHOLD);
-        if (wet != (_stateWet as Boolean) && _transitions.size() < 12) {
-            _transitions.add(wet ? 0 : 1);
-            _transitions.add(t);
-            _transitions.add(pop);
+        if (wet != (_stateWet as Boolean)) {
+            if (_transitions.size() < 24) {
+                _transitions.add(wet ? 0 : 1);
+                _transitions.add(t);
+                _transitions.add(pop);
+            }
             _stateWet = wet;
         }
         return _transitions.size() > 0;
@@ -77,9 +79,15 @@ class RainForecast {
         var localNow = now + tzOffsetSec;
         var localMidnight = (localNow / 86400) * 86400;
         var dayStart = localMidnight - tzOffsetSec + 86400;
+        if (sleepSec < 0 || wakeSec < 0 || sleepSec >= 86400
+                || wakeSec >= 86400 || sleepSec == wakeSec) {
+            return [dayStart, dayStart + 5 * 3600, dayStart + 22 * 3600];
+        }
         var start = dayStart + wakeSec - 3600;
+        if (start < dayStart) { start = dayStart; }
         var end = dayStart + sleepSec;
-        if (end <= start) { end += 86400; }
+        if (end <= start) { end = dayStart + 86400; }
+        if (end > dayStart + 86400) { end = dayStart + 86400; }
         return [dayStart, start, end];
     }
 
@@ -100,12 +108,16 @@ class RainForecast {
         var rainEnd = 0;
         var condition = 53;
         var found = false;
+        var firstT = 0;
+        var lastT = 0;
         for (var i = 0; i < entries.size(); i++) {
             var e = entries[i] as Dictionary;
             var t = e.get("forecastTime");
             if (t == null) { continue; }
             var time = t as Number;
-            if (time < start || time > end) { continue; }
+            if (time < start || time >= end) { continue; }
+            if (!found || time < firstT) { firstT = time; }
+            if (time > lastT) { lastT = time; }
             found = true;
             var pop = 0;
             if (e.get("precipitationChance") != null) {
@@ -119,7 +131,7 @@ class RainForecast {
             }
             if (e.get("precipitationAmount") != null
                     && (e.get("precipitationAmount") as Float) > 0.0f) { wet = true; }
-            if (pop >= maxPop || (wet && rainStart == 0)) {
+            if (pop > maxPop || (maxPop == 0 && condition == 53)) {
                 if (pop > maxPop) { maxPop = pop; }
                 if (e.get("condition") != null) {
                     condition = e.get("condition") as Number;
@@ -131,6 +143,9 @@ class RainForecast {
             }
         }
         if (!found) { return null; }
+        // Partial coverage is not fresh tomorrow: require slots near
+        // both window edges (3h fallback quantization tolerance).
+        if (firstT > start + 10800 || lastT < end - 10800) { return null; }
         return [dayStart, 0, 0, maxPop, rainStart, condition, rainEnd];
     }
 

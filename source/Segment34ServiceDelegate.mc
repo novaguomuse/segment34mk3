@@ -26,7 +26,7 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
         var apiKey = "" as String;
         if (weatherProvider == 1) {
             apiKey = Application.Properties.getValue("owmApiKey") as String;
-            if (apiKey.length() == 0) { return; }
+            if (apiKey.length() == 0) { Background.registerForTemporalEvent(new Time.Moment(Time.now().value() + 900)); return; }
         }
 
         // Resolve location: shared between providers.
@@ -54,9 +54,9 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
         }
 
         if (!hasLocation) {
-            if (!(Weather has :getCurrentConditions)) { return; }
+            if (!(Weather has :getCurrentConditions)) { Background.registerForTemporalEvent(new Time.Moment(Time.now().value() + 900)); return; }
             var garminCc = Weather.getCurrentConditions();
-            if (garminCc == null || garminCc.observationLocationPosition == null) { return; }
+            if (garminCc == null || garminCc.observationLocationPosition == null) { Background.registerForTemporalEvent(new Time.Moment(Time.now().value() + 900)); return; }
             var deg = garminCc.observationLocationPosition.toDegrees();
             lat = (deg[0] as Decimal).toFloat();
             lon = (deg[1] as Decimal).toFloat();

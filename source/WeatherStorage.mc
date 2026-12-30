@@ -170,7 +170,7 @@ class WeatherStorage {
         if (ccTimestamp == null) { return ret; }
         var data_age_s = now - ccTimestamp;
         var pos = cc_data.get("observationLocationPosition") as Array?;
-        if (pos != null) {
+        if (pos != null && pos.size() >= 2) {
             ret.observationLocationPosition = new Position.Location({:latitude => pos[0], :longitude => pos[1], :format => :degrees});
         }
         var hf_data = Application.Storage.getValue("hourly_forecast") as Array?;
@@ -186,6 +186,7 @@ class WeatherStorage {
         if(data_age_s >= 0 and now < ccValidUntil) {
             ret.condition = cc_data.get("condition") as Number;
             ret.owmConditionId = cc_data.get("owmConditionId") as Number;
+            ret.wet = cc_data.get("wet") as Number;
             ret.highTemperature = cc_data.get("highTemperature") as Number;
             ret.lowTemperature = cc_data.get("lowTemperature") as Number;
             ret.precipitationChance = cc_data.get("precipitationChance") as Number;
@@ -234,6 +235,9 @@ class WeatherStorage {
                 ret.owmConditionId = chooseConditionId(
                     cc_data.get("owmConditionId") as Number?,
                     bestEntry.get("owmConditionId") as Number?);
+                ret.wet = cc_data.get("wet") != null
+                    ? cc_data.get("wet") as Number
+                    : bestEntry.get("wet") as Number;
                 ret.condition = cc_data.get("condition") != null
                     ? cc_data.get("condition") as Number
                     : bestEntry.get("condition") as Number;

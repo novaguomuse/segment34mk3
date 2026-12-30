@@ -82,12 +82,15 @@ class FetchPolicy {
             currentWet as Number, now as Number,
             lastAttempt as Number) as Boolean {
         if (currentWet < 0) { return false; }
-        if (lastAttempt > 0 && now - lastAttempt < 3600) { return false; }
+        if (lastAttempt > 0 && lastAttempt <= now
+                && now - lastAttempt < 3600) { return false; }
         var wantKind = currentWet == 1 ? 1 : 0;
         if (rain != null) {
             for (var i = 0; i + 2 < rain.size(); i += 3) {
-                if ((rain[i] as Number) == wantKind
-                        && (rain[i + 1] as Number) > now) {
+                if (rain[i] instanceof Number && rain[i + 1] instanceof Number
+                        && (rain[i] as Number) == wantKind
+                        && (rain[i + 1] as Number) > now
+                        && (rain[i + 1] as Number) <= now + 48 * 3600) {
                     return false;
                 }
             }
@@ -126,11 +129,15 @@ class FetchPolicy {
         if (!RainForecast.isSmartTomorrowEnabled()) { return true; }
         var storedAt = Application.Storage.getValue(
             "owm_tomorrow_last_update") as Number?;
-        if (storedAt == null || now - (storedAt as Number) >= 14400) {
+        if (storedAt == null || (storedAt as Number) > now
+                || now - (storedAt as Number) >= 14400) {
             return false;
         }
         var tomorrow = Application.Storage.getValue("tomorrow_weather") as Array?;
-        if (tomorrow == null || tomorrow.size() < 1) { return false; }
+        if (tomorrow == null || tomorrow.size() < 6
+                || !(tomorrow[0] instanceof Number)
+                || !(tomorrow[4] instanceof Number)
+                || !(tomorrow[5] instanceof Number)) { return false; }
         var tz = System.getClockTime().timeZoneOffset;
         var schedule = currentSchedule();
         var window = (schedule == null)
@@ -159,13 +166,14 @@ class FetchPolicy {
         // tomorrow/undecided transition) to hourly. Near forecast
         // success does not clear this; full success updates attempt
         // and tomorrow freshness, so wake recovery still fires once.
-        if (forecastDue && (fPlan[1] as Boolean) && !force
-                && lastForecast > 0 && now - lastForecast < 3600) {
+        var throttleUntil = 0;
+        if (forecastDue && (fPlan[1] as Boolean) && !force) {
             var attempt = Application.Storage.getValue(
                 "owm_full_forecast_attempt") as Number?;
-            if (attempt != null && now - (attempt as Number) < 3600
-                    && (attempt as Number) >= lastForecast) {
+            if (attempt != null && (attempt as Number) <= now
+                    && now - (attempt as Number) < 3600) {
                 forecastDue = false;
+                throttleUntil = (attempt as Number) + 3600;
             }
         }
         var currentDueAt = lastCurrent <= 0 ? now
@@ -178,6 +186,9 @@ class FetchPolicy {
         if (!currentDue && !forecastDue) {
             var nextAt = currentDueAt < forecastDueAt
                 ? currentDueAt : forecastDueAt;
+            if (throttleUntil > 0 && throttleUntil < nextAt) {
+                nextAt = throttleUntil;
+            }
             nextDelay = nextAt - now;
             if (nextDelay < 0) { nextDelay = 0; }
         }
@@ -206,13 +217,22 @@ class FetchPolicy {
         var localNow = now + tzOffsetSec;
         var localMidnight = (localNow / 86400) * 86400;
         var resumeSec = wakeSec - 3600;
+        if (resumeSec < 0) { resumeSec += 86400; }
         if (sleepSec > wakeSec) {
             // Overnight, e.g. 22:00 to 07:00, resume 06:00.
             if (localNow >= localMidnight + sleepSec) {
+                if (wakeSec < 3600) {
+                    return localNow < localMidnight + resumeSec
+                        ? localMidnight + resumeSec - tzOffsetSec : 0;
+                }
                 return localMidnight + 86400 + resumeSec - tzOffsetSec;
             }
-            if (localNow < localMidnight + resumeSec) {
+            if (wakeSec >= 3600 && localNow < localMidnight + resumeSec) {
                 return localMidnight + resumeSec - tzOffsetSec;
+            }
+            if (wakeSec < 3600 && localNow < localMidnight + wakeSec) {
+                return localMidnight + resumeSec - 86400 - tzOffsetSec > now
+                    ? localMidnight + resumeSec - 86400 - tzOffsetSec : 0;
             }
             return 0;
         }

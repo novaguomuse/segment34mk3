@@ -16,6 +16,7 @@ class StoredWeather {
     public var relativeHumidity as Lang.Number or Null;
     public var condition as Lang.Number or Null;
     public var owmConditionId as Lang.Number or Null;
+    public var wet as Lang.Number or Null;
     public var uvIndex as Lang.Float or Null;
     public var cityName as Lang.String or Null;
     public var observationTimestamp as Lang.Number or Null;

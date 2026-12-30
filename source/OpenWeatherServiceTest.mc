@@ -117,7 +117,7 @@ function testOwmForecastFailureIsSurfaced(logger as Test.Logger) as Boolean {
     var err = Application.Storage.getValue("wx_error") as String?;
     Application.Storage.deleteValue("wx_error");
     Background.deleteTemporalEvent();
-    return err != null && err.equals("OWM: FORECAST FAILED");
+    return err != null && err.equals("OWM FCST 500");
 }
 
 (:test)

@@ -366,7 +366,7 @@ class OpenWeatherService {
     }
 
     static function entryWet(e as Dictionary) as Boolean {
-        if (e.get("wet") != null) { return (e.get("wet") as Number) == 1; }
+        if (e.get("wet") != null && (e.get("wet") as Number) == 1) { return true; }
         if (e.get("owmConditionId") != null) {
             var id = e.get("owmConditionId") as Number;
             if (id >= 200 && id < 700) { return true; }
@@ -383,8 +383,8 @@ class OpenWeatherService {
     static function currentWetFromDictionary(cc as Dictionary?) as Number {
         if (cc == null) { return -1; }
         var d = cc as Dictionary;
-        if (d.get("wet") != null) {
-            return (d.get("wet") as Number) == 1 ? 1 : 0;
+        if (d.get("wet") != null && (d.get("wet") as Number) == 1) {
+            return 1;
         }
         if (d.get("precipitationAmount") != null
                 && (d.get("precipitationAmount") as Float) > 0.0f) {
@@ -430,7 +430,7 @@ class OpenWeatherService {
             if (currentWet >= 0 && time <= now) { continue; }
             var wet = entryWet(e);
             if (!started) { stateWet = wet; started = true; continue; }
-            if (wet != stateWet && flips.size() < 12) {
+            if (wet != stateWet && flips.size() < 24) {
                 var pop = e.get("precipitationChance");
                 flips.add(wet ? 0 : 1);
                 flips.add(time);
@@ -441,7 +441,7 @@ class OpenWeatherService {
         if (!started) { return null; }
         // Append existing full-horizon transitions beyond coverage.
         if (existing != null) {
-            for (var i = 0; i + 2 < existing.size() && flips.size() < 12; i += 3) {
+            for (var i = 0; i + 2 < existing.size() && flips.size() < 24; i += 3) {
                 var kind = existing[i] as Number;
                 var at = existing[i + 1] as Number;
                 if ((kind == 0 || kind == 1) && at > now && at > lastT
@@ -458,7 +458,7 @@ class OpenWeatherService {
             var candAt = [tomorrow[4] as Number,
                 tomorrow[6] as Number] as Array;
             var candPop = [tomorrow[3] as Number, 0] as Array;
-            for (var i = 0; i < 2 && flips.size() < 12; i++) {
+            for (var i = 0; i < 2 && flips.size() < 24; i++) {
                 var kind2 = candKind[i] as Number;
                 var at2 = candAt[i] as Number;
                 if (at2 > now && at2 > lastT
@@ -473,16 +473,24 @@ class OpenWeatherService {
         return [stateWet ? 3 : 2, lastT + slotSec, 0] as Array;
     }
 
-    static function shouldRefine15(transition as Array?, now as Number) as Boolean {
-        if (transition == null) { return false; }
+    static function refineIndex(transition as Array?, now as Number) as Number {
+        if (transition == null) { return -1; }
+        var best = -1; var bestAt = 0;
         for (var i = 0; i + 2 < transition.size(); i += 3) {
+            if (!(transition[i] instanceof Number)
+                    || !(transition[i + 1] instanceof Number)) { continue; }
             var kind = transition[i] as Number;
             var at = transition[i + 1] as Number;
-            if ((kind == 0 || kind == 1) && at > now) {
-                return at - now <= 7200;
+            if ((kind == 0 || kind == 1) && at > now && at - now <= 7200
+                    && (best < 0 || at < bestAt)) {
+                best = i; bestAt = at;
             }
         }
-        return false;
+        return best;
+    }
+
+    static function shouldRefine15(transition as Array?, now as Number) as Boolean {
+        return refineIndex(transition, now) >= 0;
     }
 
     // Hourly data identifies transition hour [transitionAt-3600,
@@ -497,7 +505,12 @@ class OpenWeatherService {
     // transition hour means transition remains at hourly boundary.
     static function refinedTransition(entries as Array,
             hourly as Array) as Array {
-        var kind = hourly[0] as Number;
+        return refinedTransitionAt(entries, hourly, 0);
+    }
+
+    static function refinedTransitionAt(entries as Array,
+            hourly as Array, idx as Number) as Array {
+        var kind = hourly[idx] as Number;
         var startWet = kind == 1;
         for (var i = 0; i < entries.size(); i++) {
             var e = entries[i] as Dictionary;
@@ -511,8 +524,8 @@ class OpenWeatherService {
                 var pop = e.get("precipitationChance");
                 var out = [] as Array;
                 for (var j = 0; j < hourly.size(); j++) { out.add(hourly[j]); }
-                out[1] = e.get("forecastTime") as Number;
-                out[2] = pop == null ? hourly[2] as Number : pop as Number;
+                out[idx + 1] = e.get("forecastTime") as Number;
+                out[idx + 2] = pop == null ? hourly[idx + 2] as Number : pop as Number;
                 return out;
             }
         }
@@ -552,8 +565,9 @@ class OpenWeatherService {
             _refineEntries = [] as Array;
             _refinePage = 0;
             _refineLastT = 0;
+            var rIdx = refineIndex(_hourlyRainResult, now);
             _refineStart = refineStart(
-                (_hourlyRainResult as Array)[1] as Number);
+                (_hourlyRainResult as Array)[rIdx + 1] as Number);
             _refineNextStart = _refineStart;
             _refineNeeded = refineSlotCount();
             _refineNextCnt = FetchPolicy.oneCallPageCnt();
@@ -604,11 +618,13 @@ class OpenWeatherService {
     }
 
     hidden function finishRefine() as Void {
-        var refined = (_hourlyRainResult == null) ? null
-            : refinedTransition(_refineEntries, _hourlyRainResult as Array);
+        var rIdx2 = refineIndex(_hourlyRainResult, Time.now().value());
+        var refined = (_hourlyRainResult == null || rIdx2 < 0) ? null
+            : refinedTransitionAt(_refineEntries, _hourlyRainResult as Array, rIdx2);
         // Accept only a transition in the approved 2h window, with
         // one slot tolerance for the hourly boundary.
         if (refined != null
+                && (refined[1] as Number) > Time.now().value()
                 && (refined[1] as Number) <= Time.now().value() + 7200 + 900) {
             storeOneCall(refined);
         } else {
@@ -717,7 +733,7 @@ class OpenWeatherService {
             FetchPolicy.configuredInterval(), FetchPolicy.currentInterval(),
             FetchPolicy.tomorrowSegmentFresh(now), false);
         var delay = plan[3] as Number;
-        if (delay <= 0) { delay = FetchPolicy.currentInterval(); }
+        if (delay <= 0) { delay = 300; }
         if (success) {
             Application.Storage.deleteValue("wx_retry_used");
         } else {

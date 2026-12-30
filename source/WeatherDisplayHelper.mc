@@ -302,36 +302,69 @@ class WeatherDisplayHelper {
     // Dynamic mapping: short condition name when transition present.
     function getSmartWeatherLine() as String {
         if (_cachedSmartWeatherStr != null) { return _cachedSmartWeatherStr as String; }
-        if (_wxError != null) {
-            _cachedSmartWeatherStr = (_wxError as String);
-            return _cachedSmartWeatherStr as String;
-        }
         var owmId = (_w != null) ? (_w as StoredWeather).owmConditionId : null;
         var condIdx = (_w != null && (_w as StoredWeather).condition != null)
             ? (_w as StoredWeather).condition.toNumber() : 53;
-        _cachedSmartWeatherStr = formatSmartWeatherLine(owmId, condIdx, _rain, Time.now().value());
+        var wet = -1;
+        if (_w != null) {
+            var sw = _w as StoredWeather;
+            if (sw.wet != null && (sw.wet as Number) == 1) { wet = 1; }
+            else if (sw.precipitationAmount != null
+                    && (sw.precipitationAmount as Float) > 0.0f) { wet = 1; }
+            else if (owmId != null) {
+                wet = ((owmId as Number) >= 200 && (owmId as Number) < 700) ? 1 : 0;
+            } else if (sw.wet != null) { wet = 0; }
+            else if (isWetConditionIndex(condIdx)) { wet = 1; }
+            else if (condIdx != 53) { wet = 0; }
+        }
+        var line = formatSmartWeatherLineWet(owmId, condIdx, _rain,
+            Time.now().value(), wet);
+        // Cached usable line beats transient error override.
+        if (_wxError != null && line.equals("UNKNOWN")) {
+            _cachedSmartWeatherStr = (_wxError as String);
+        } else {
+            _cachedSmartWeatherStr = line;
+        }
         return _cachedSmartWeatherStr as String;
+    }
+
+    static function isWetConditionIndex(idx as Number) as Boolean {
+        return idx == 3 || idx == 4 || idx == 6 || idx == 7 || idx == 10
+            || idx == 11 || idx == 12 || idx == 14 || idx == 15 || idx == 16
+            || idx == 17 || idx == 18 || idx == 19 || idx == 21 || idx == 24
+            || idx == 25 || idx == 26 || idx == 31 || idx == 34 || idx == 48
+            || idx == 49 || idx == 50 || idx == 51;
     }
 
     static function formatSmartWeatherLine(
         owmId as Number?, condIdx as Number, rain as Array?, now as Number) as String {
+        var wet = -1;
+        if (owmId != null) {
+            wet = ((owmId as Number) >= 200 && (owmId as Number) < 700) ? 1 : 0;
+        } else if (isWetConditionIndex(condIdx)) { wet = 1; }
+        else if (condIdx != 53) { wet = 0; }
+        return formatSmartWeatherLineWet(owmId, condIdx, rain, now, wet);
+    }
+
+    static function formatSmartWeatherLineWet(
+        owmId as Number?, condIdx as Number, rain as Array?, now as Number,
+        currentWet as Number) as String {
         var suffix = "";
         if (rain != null && rain.size() >= 3) {
             // Choose first future transition matching current state:
             // wet condition needs dry kind1, dry condition rain kind0.
             // Skips past/wrong-kind triples left from before rain started.
-            var wantKind = -1;
-            if (owmId != null) {
-                wantKind = ((owmId as Number) >= 200
-                    && (owmId as Number) < 700) ? 1 : 0;
-            }
+            var wantKind = currentWet < 0 ? -1 : (currentWet == 1 ? 1 : 0);
             var kind = -1; var diff = 0;
             for (var i = 0; i + 2 < rain.size(); i += 3) {
+                if (!(rain[i] instanceof Number)
+                        || !(rain[i + 1] instanceof Number)) { continue; }
                 var k = rain[i] as Number;
                 var d = (rain[i + 1] as Number) - now;
-                if ((k == 0 || k == 1) && d > 0
-                        && (wantKind < 0 || k == wantKind)) {
-                    kind = k; diff = d; break;
+                if ((k == 0 || k == 1) && d > 0 && d <= 48 * 3600
+                        && (wantKind < 0 || k == wantKind)
+                        && (kind < 0 || d < diff)) {
+                    kind = k; diff = d;
                 }
             }
             if (kind >= 0 && diff <= 48 * 3600) {
@@ -399,14 +432,26 @@ class WeatherDisplayHelper {
             "THUNDERSTORMS", "WINTRY MIX", "FOG", "HAZY", "HAIL", "SHOWERS",
             "THUNDERSTORMS", "UNKNOWN", "LIGHT RAIN", "HEAVY RAIN", "LIGHT SNOW",
             "HEAVY SNOW", "RAIN SNOW", "RAIN SNOW", "OVERCAST CLOUDS", "RAIN SNOW",
-            "PARTLY CLEAR", "MOSTLY CLEAR"
+            "PARTLY CLEAR", "MOSTLY CLEAR", "LIGHT SHOWERS", "SHOWERS",
+            "HEAVY SHOWERS", "CHANCE SHOWERS", "CHANCE THUNDER", "MIST",
+            "DUST", "DRIZZLE", "TORNADO", "SMOKE", "ICE", "SAND", "SQUALL",
+            "SANDSTORM", "VOLCANIC ASH", "HAZE", "FAIR", "HURRICANE",
+            "TROPICAL STORM", "CHANCE SNOW", "CHANCE RAIN SNOW",
+            "CLOUDY RAIN", "CLOUDY SNOW", "CLOUDY RAIN SNOW", "FLURRIES",
+            "FREEZING RAIN", "SLEET", "ICE SNOW", "THIN CLOUDS", "UNKNOWN"
         ];
         var shortNames = [
             "CLEAR", "PTLY CLDY", "MSTLY CLDY", "RAIN", "SNOW", "WINDY",
             "THUNDER", "WINTRY", "FOG", "HAZY", "HAIL", "SHOWERS",
             "THUNDER", "UNKNOWN", "LT RAIN", "HVY RAIN", "LT SNOW",
             "HVY SNOW", "RAIN SNOW", "RAIN SNOW", "OVERCAST", "RAIN SNOW",
-            "PTLY CLEAR", "MSTLY CLEAR"
+            "PTLY CLEAR", "MSTLY CLEAR", "LT SHOWERS", "SHOWERS",
+            "HVY SHOWERS", "CH SHOWERS", "CH THUNDER", "MIST", "DUST",
+            "DRIZZLE", "TORNADO", "SMOKE", "ICE", "SAND", "SQUALL",
+            "SANDSTORM", "ASH", "HAZE", "FAIR", "HURRICANE", "TROP STORM",
+            "CH SNOW", "CH RAIN SNOW", "CLDY RAIN", "CLDY SNOW",
+            "CLDY RAIN SNOW", "FLURRIES", "FRZ RAIN", "SLEET", "ICE SNOW",
+            "THIN CLDS", "UNKNOWN"
         ];
         if (condIdx < 0 || condIdx >= longNames.size()) {
             return shortForm ? "UNKNOWN" : "UNKNOWN";
@@ -437,11 +482,15 @@ class WeatherDisplayHelper {
     static function formatTomorrowWeatherLine(
         stored as Array?, expectedDayStart as Number, tzOffsetSec as Number) as String {
         if (stored == null || stored.size() < 6) { return ""; }
+        if (!(stored[0] instanceof Number) || !(stored[4] instanceof Number)
+                || !(stored[5] instanceof Number)) { return ""; }
         if ((stored[0] as Number) != expectedDayStart) { return ""; }
         var rainStart = stored[4] as Number;
+        if (rainStart != 0 && (rainStart < expectedDayStart
+                || rainStart >= expectedDayStart + 2 * 86400)) { rainStart = 0; }
         if (rainStart > 0) {
             var startLabel = hourLabel(rainStart, tzOffsetSec);
-            var rainEnd = (stored.size() > 6) ? stored[6] as Number : 0;
+            var rainEnd = (stored.size() > 6 && stored[6] instanceof Number) ? stored[6] as Number : 0;
             if (rainEnd > rainStart) {
                 var endLabel = hourLabel(rainEnd, tzOffsetSec);
                 // Same AM/PM: TMRW RAIN 5-9AM (15). Cross/no fit: start only.
