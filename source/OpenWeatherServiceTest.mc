@@ -279,11 +279,14 @@ function testEveningMistRainTomorrowTransition(logger as Test.Logger) as Boolean
     var line = WeatherDisplayHelper.formatSmartWeatherLine(701, 8, tr, now);
     return tr != null && tr[0] == 0 && tr[1] == start + 13 * 3600
         && line.equals("MIST RAIN 13H") && line.length() <= 17
-        && FetchPolicy.adaptiveForecastInterval(now, tr[1] as Number, 900) == 14400;
+        && FetchPolicy.adaptiveForecastInterval(now, tr[1] as Number, 900) == 14400
+        && checkWetTonightDryTomorrowBeyondSleep()
+        && checkNearFetchStoredTomorrowAndExisting()
+        && checkNoTransitionFullHorizon()
+        && checkOneCallCurrentParseLightRain();
 }
 
-(:test)
-function testWetTonightDryTomorrowBeyondSleep(logger as Test.Logger) as Boolean {
+function checkWetTonightDryTomorrowBeyondSleep() as Boolean {
     var start = 1798596000;
     var entries = [] as Array<Dictionary>;
     for (var i = 0; i < 20; i++) {
@@ -295,8 +298,7 @@ function testWetTonightDryTomorrowBeyondSleep(logger as Test.Logger) as Boolean 
         && line.equals("LT RAIN DRY 14H");
 }
 
-(:test)
-function testNearFetchStoredTomorrowAndExisting(logger as Test.Logger) as Boolean {
+function checkNearFetchStoredTomorrowAndExisting() as Boolean {
     var now = 1000000;
     var dry = [] as Array<Dictionary>;
     var wet = [] as Array<Dictionary>;
@@ -321,8 +323,7 @@ function testNearFetchStoredTomorrowAndExisting(logger as Test.Logger) as Boolea
         && stale != null && stale[1] == now + 13 * 3600;
 }
 
-(:test)
-function testNoTransitionFullHorizon(logger as Test.Logger) as Boolean {
+function checkNoTransitionFullHorizon() as Boolean {
     var now = 1000000;
     var entries = [] as Array<Dictionary>;
     for (var i = 0; i < 31; i++) {
@@ -333,8 +334,7 @@ function testNoTransitionFullHorizon(logger as Test.Logger) as Boolean {
         && WeatherDisplayHelper.formatSmartWeatherLine(701, 8, tr, now).equals("MIST");
 }
 
-(:test)
-function testOneCallCurrentParseLightRain(logger as Test.Logger) as Boolean {
+function checkOneCallCurrentParseLightRain() as Boolean {
     var rec = {} as Dictionary;
     rec["dt"] = 1798596900; rec["temp"] = 12.8f; rec["feels_like"] = 12.0f;
     rec["humidity"] = 88; rec["uvi"] = 0.1f;

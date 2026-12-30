@@ -245,11 +245,12 @@ function testTomorrowSnowWetByCondition(logger as Test.Logger) as Boolean {
         RainForecast.tomorrowWindowForSchedule(midnight + 15 * 3600,
             -8 * 3600, 22 * 3600, 7 * 3600));
     return tomorrow != null && (tomorrow as Array)[4] == midnight + 30 * 3600
-        && (tomorrow as Array)[6] == midnight + 32 * 3600;
+        && (tomorrow as Array)[6] == midnight + 32 * 3600
+        && checkFetchPlanIndependentCurrentForecast()
+        && checkCurrentConditionWinsOverHourlySlot();
 }
 
-(:test)
-function testFetchPlanIndependentCurrentForecast(logger as Test.Logger) as Boolean {
+function checkFetchPlanIndependentCurrentForecast() as Boolean {
     var now = 1000000;
     // Configured current 15min due, forecast 1h ago transition 12h: not due.
     var currentOnly = FetchPolicy.fetchPlan(now, now - 900, now - 3600,
@@ -270,8 +271,7 @@ function testFetchPlanIndependentCurrentForecast(logger as Test.Logger) as Boole
         && hourlyCurrent[0] == false && hourlyCurrent[1] == false;
 }
 
-(:test)
-function testCurrentConditionWinsOverHourlySlot(logger as Test.Logger) as Boolean {
+function checkCurrentConditionWinsOverHourlySlot() as Boolean {
     var now = 1798596900;
     var chosen = WeatherStorage.chooseCondition(500, 14, 701, 8);
     var line = WeatherDisplayHelper.formatSmartWeatherLine(
