@@ -137,3 +137,6 @@ CPU usage directly impacts battery life. Avoid unnecessary CPU cycles. Balance C
 Always annotate local dictionary literals with `as Dictionary` when keys are added conditionally or mutated across branches (e.g., `var cc_data = {} as Dictionary;`, `var values = {} as Dictionary;`).
 
 Without `as Dictionary`, the Monkey C compiler (`FunctionTypeChecker` / `ControlFlowProcessor`) infers a structural `DictionaryType` and clones it on every `dict["key"] = val` assignment. Across $N$ sequential `if (...) { dict["k"] = v; }` statements, the control-flow join merges both branches into a `PolyType` union of $2^N$ distinct `DictionaryType` shapes and calls `DictionaryType.equals()` $O(4^N)$ times. Even a single untyped dictionary with ~12 conditional key assignments adds 3–5+ seconds per device build (and 15+ minutes when exporting all ~82 device variants).
+
+### Personal beta README changelog
+On branch `personal/fr970-owm-fixed`, update `README.md` changelog with every new beta version before or with the beta upload commit. Keep README concise, beta-only/personal-use, Forerunner 970 only, no personal names, no secrets or API keys.
