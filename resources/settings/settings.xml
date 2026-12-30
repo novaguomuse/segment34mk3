@@ -72,11 +72,11 @@
     </setting>
 
     <setting propertyKey="@Properties.colorOverride" title="@Strings.settings_custom_colors_read">
-        <settingConfig type="alphanumeric" errorMessage="@Strings.settings_enter_13_values" />
+        <settingConfig type="alphaNumeric" errorMessage="@Strings.settings_enter_13_values" />
     </setting>
 
     <setting propertyKey="@Properties.colorOverride2" title="@Strings.settings_custom_colors2_read">
-        <settingConfig type="alphanumeric" errorMessage="@Strings.settings_enter_13_values" />
+        <settingConfig type="alphaNumeric" errorMessage="@Strings.settings_enter_13_values" />
     </setting>
 
     <setting propertyKey="@Properties.clockOutlineStyle" title="@Strings.settings_clock_outline_style">
@@ -343,11 +343,11 @@
     </setting>
 
     <setting propertyKey="@Properties.owmApiKey" title="@Strings.settings_owm_api_key">
-        <settingConfig type="alphanumeric" />
+        <settingConfig type="alphaNumeric" />
     </setting>
 
     <setting propertyKey="@Properties.owmLocationOverride" title="@Strings.settings_owm_location_override">
-        <settingConfig type="alphanumeric" />
+        <settingConfig type="alphaNumeric" />
     </setting>
 
     <setting propertyKey="@Properties.owmRefreshInterval" title="@Strings.settings_owm_refresh_interval">

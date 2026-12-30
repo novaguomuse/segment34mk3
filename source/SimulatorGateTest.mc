@@ -152,3 +152,18 @@ function testGateFetchTimeOfDayMatrix(logger as Test.Logger) as Boolean {
         && FetchPolicy.effectiveInterval(900, 10.0f, false, 20, true) == 3600
         && FetchPolicy.effectiveInterval(900, 11.0f, false, 20, true) == 900;
 }
+
+// OWM API key property roundtrip: save, reload, signature sees length.
+(:test)
+function testGateOwmApiKeyPropertyRoundtrip(logger as Test.Logger) as Boolean {
+    var previous = Application.Properties.getValue("owmApiKey");
+    Application.Properties.setValue("owmApiKey", "0123456789abcdef0123456789abcdef");
+    var loaded = Application.Properties.getValue("owmApiKey");
+    var sig = Segment34App.weatherSettingsSignature(1,
+        loaded instanceof String ? loaded as String : "", "", 79, 77, -2, -2, "", "");
+    Application.Properties.setValue("owmApiKey",
+        previous instanceof String ? previous as String : "");
+    return loaded instanceof String
+        && (loaded as String).equals("0123456789abcdef0123456789abcdef")
+        && sig.find(":32|") != null;
+}
