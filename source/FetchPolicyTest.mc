@@ -250,6 +250,7 @@ function testTomorrowSnowWetByCondition(logger as Test.Logger) as Boolean {
         && checkCurrentConditionWinsOverHourlySlot();
 }
 
+(:test)
 function checkFetchPlanIndependentCurrentForecast() as Boolean {
     var now = 1000000;
     // Configured current 15min due, forecast 1h ago transition 12h: not due.
@@ -271,6 +272,7 @@ function checkFetchPlanIndependentCurrentForecast() as Boolean {
         && hourlyCurrent[0] == false && hourlyCurrent[1] == false;
 }
 
+(:test)
 function checkCurrentConditionWinsOverHourlySlot() as Boolean {
     var now = 1798596900;
     var chosenId = WeatherStorage.chooseConditionId(500, 701);

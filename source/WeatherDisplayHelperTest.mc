@@ -9,6 +9,7 @@ import Toybox.Lang;
 
 // Helper: build an hourly-forecast entry dictionary like the ones stored by
 // WeatherStorage / OpenMeteoService.
+(:test)
 function makeUvEntry(forecastTime as Number, uvIndex as Float) as Dictionary {
     return {
         "forecastTime" => forecastTime,

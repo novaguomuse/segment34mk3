@@ -258,6 +258,7 @@ function testRefine15TransitionHourOnly(logger as Test.Logger) as Boolean {
         && none[0] == 0 && none[1] == start + 3600;
 }
 
+(:test)
 function makeTransitionEntry(t as Number, wet as Number, pop as Number) as Dictionary {
     var e = {} as Dictionary;
     e["forecastTime"] = t; e["wet"] = wet; e["precipitationChance"] = pop;
@@ -286,6 +287,7 @@ function testEveningMistRainTomorrowTransition(logger as Test.Logger) as Boolean
         && checkOneCallCurrentParseLightRain();
 }
 
+(:test)
 function checkWetTonightDryTomorrowBeyondSleep() as Boolean {
     var start = 1798596000;
     var entries = [] as Array;
@@ -298,6 +300,7 @@ function checkWetTonightDryTomorrowBeyondSleep() as Boolean {
         && line.equals("LT RAIN DRY 14H");
 }
 
+(:test)
 function checkNearFetchStoredTomorrowAndExisting() as Boolean {
     var now = 1000000;
     var dry = [] as Array;
@@ -323,6 +326,7 @@ function checkNearFetchStoredTomorrowAndExisting() as Boolean {
         && stale != null && stale[1] == now + 13 * 3600;
 }
 
+(:test)
 function checkNoTransitionFullHorizon() as Boolean {
     var now = 1000000;
     var entries = [] as Array;
@@ -334,6 +338,7 @@ function checkNoTransitionFullHorizon() as Boolean {
         && WeatherDisplayHelper.formatSmartWeatherLine(701, 8, tr, now).equals("MIST");
 }
 
+(:test)
 function checkOneCallCurrentParseLightRain() as Boolean {
     var rec = {} as Dictionary;
     rec["dt"] = 1798596900; rec["temp"] = 12.8f; rec["feels_like"] = 12.0f;
