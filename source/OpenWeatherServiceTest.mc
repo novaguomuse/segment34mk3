@@ -191,8 +191,9 @@ function testRefine15TriggerBoundaries(logger as Test.Logger) as Boolean {
         && !OpenWeatherService.shouldRefine15([1, now + 7201, 0], now)
         && !OpenWeatherService.shouldRefine15([2, now + 3600, 0], now)
         && !OpenWeatherService.shouldRefine15(null, now)
-        && OpenWeatherService.refineSlotCount(now, now + 7200) == 10
-        && OpenWeatherService.refineSlotCount(now + 60, now + 3600) == 6;
+        && OpenWeatherService.refineSlotCount() == 4
+        && OpenWeatherService.refineStart(now + 7200) == now + 3600
+        && OpenWeatherService.refineStart(now + 3600) == now;
 }
 
 (:test)
@@ -230,4 +231,29 @@ function testRefine15RainStart(logger as Test.Logger) as Boolean {
     ] as Array;
     var tr = OpenWeatherService.transitionFromEntries(entries, 0);
     return tr != null && tr[0] == 0 && tr[1] == start + 1800 && tr[2] == 80;
+}
+
+(:test)
+function testRefine15TransitionHourOnly(logger as Test.Logger) as Boolean {
+    var start = 1798617600;
+    // Rain starts in hour [start+3600,start+7200): fetch that hour only.
+    var entries = [
+        {"forecastTime" => start + 3600, "wet" => 0, "precipitationChance" => 10},
+        {"forecastTime" => start + 4500, "wet" => 0, "precipitationChance" => 20},
+        {"forecastTime" => start + 5400, "wet" => 1, "precipitationChance" => 80},
+        {"forecastTime" => start + 6300, "wet" => 1, "precipitationChance" => 90}
+    ] as Array;
+    var tr = OpenWeatherService.refinedTransition(entries, [0, start + 7200, 80]);
+    // Dry transition, first slot already dry.
+    var dry = OpenWeatherService.refinedTransition([
+        {"forecastTime" => start, "wet" => 0, "precipitationChance" => 0}
+    ] as Array, [1, start + 3600, 0]);
+    // No flip in transition hour: keep hourly boundary.
+    var none = OpenWeatherService.refinedTransition([
+        {"forecastTime" => start, "wet" => 0, "precipitationChance" => 10},
+        {"forecastTime" => start + 2700, "wet" => 0, "precipitationChance" => 20}
+    ] as Array, [0, start + 3600, 80]);
+    return tr[0] == 0 && tr[1] == start + 5400 && tr[2] == 80
+        && dry[0] == 1 && dry[1] == start
+        && none[0] == 0 && none[1] == start + 3600;
 }

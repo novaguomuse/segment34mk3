@@ -277,12 +277,35 @@ class OpenWeatherService {
         return (kind == 0 || kind == 1) && at > now && at - now <= 7200;
     }
 
-    static function refineSlotCount(now as Number, transitionAt as Number) as Number {
-        var start = (now / 900) * 900;
-        var count = ((transitionAt + 900 - start) / 900) + 1;
-        if (count < 2) { count = 2; }
-        if (count > 10) { count = 10; }
-        return count;
+    // Hourly data identifies transition hour [transitionAt-3600,
+    // transitionAt). Refine only that hour: 4 records, 1 call.
+    static function refineStart(transitionAt as Number) as Number {
+        return transitionAt - 3600;
+    }
+
+    static function refineSlotCount() as Number { return 4; }
+
+    // First 15min slot flipped from hourly start state. No flip in
+    // transition hour means transition remains at hourly boundary.
+    static function refinedTransition(entries as Array,
+            hourly as Array) as Array {
+        var kind = hourly[0] as Number;
+        var startWet = kind == 1;
+        for (var i = 0; i < entries.size(); i++) {
+            var e = entries[i] as Dictionary;
+            var wet = false;
+            if (e.get("wet") != null) {
+                wet = (e.get("wet") as Number) == 1;
+            } else if (e.get("precipitationChance") != null) {
+                wet = (e.get("precipitationChance") as Number) >= 50;
+            }
+            if (wet != startWet) {
+                var pop = e.get("precipitationChance");
+                return [kind, e.get("forecastTime") as Number,
+                    pop == null ? hourly[2] as Number : pop as Number] as Array;
+            }
+        }
+        return hourly;
     }
 
     function onOneCallResponse(responseCode as Number, data as Dictionary?) as Void {
@@ -329,10 +352,10 @@ class OpenWeatherService {
             _refineEntries = [] as Array<Dictionary>;
             _refinePage = 0;
             _refineLastT = 0;
-            _refineStart = (now / 900) * 900;
-            _refineNextStart = _refineStart;
-            _refineNeeded = refineSlotCount(now,
+            _refineStart = refineStart(
                 (_hourlyRainResult as Array)[1] as Number);
+            _refineNextStart = _refineStart;
+            _refineNeeded = refineSlotCount();
             _refineNextCnt = FetchPolicy.oneCallPageCnt();
             fetchRefinePage();
             return;
@@ -340,15 +363,15 @@ class OpenWeatherService {
         storeOneCall(_hourlyRainResult);
     }
 
-    // Conditional 15min refinement, <=10 records at cnt4/page,
-    // max 3 pages. Every page reserves against 500/day cap.
-    // Worst case every forecast cycle: +48 calls/day, total about
-    // 176-208/day, still under 500 cap.
+    // Conditional 15min refinement: transition hour only,
+    // 4 records, exactly 1 call, reserves against 500/day cap.
+    // Worst case every forecast cycle: +16 calls/day, total about
+    // 144-176/day, still under 500 cap.
     // Failure or cap keeps hourly result; no retry loop.
     hidden function fetchRefinePage() as Void {
         var remaining = _refineNeeded - _refineEntries.size();
         if (remaining <= 0) { finishRefine(); return; }
-        if (_refinePage >= 3) { storeOneCall(_hourlyRainResult); return; }
+        if (_refinePage >= 1) { storeOneCall(_hourlyRainResult); return; }
         if (!reserveOneCall()) { storeOneCall(_hourlyRainResult); return; }
         var cnt = _refineNextCnt;
         if (cnt > remaining) { cnt = remaining; }
@@ -378,16 +401,12 @@ class OpenWeatherService {
         for (var i = 0; i < entries.size(); i++) { _refineEntries.add(entries[i]); }
         _refineLastT = parsed[4] as Number;
         _refinePage++;
-        if (_refineEntries.size() >= _refineNeeded) { finishRefine(); return; }
-        var nextStart = parsed[2] as Number;
-        if (nextStart == 0) { storeOneCall(_hourlyRainResult); return; }
-        _refineNextStart = nextStart;
-        _refineNextCnt = parsed[3] as Number;
-        fetchRefinePage();
+        finishRefine();
     }
 
     hidden function finishRefine() as Void {
-        var refined = transitionFromEntries(_refineEntries, 0);
+        var refined = (_hourlyRainResult == null) ? null
+            : refinedTransition(_refineEntries, _hourlyRainResult as Array);
         // Accept only a transition in the approved 2h window, with
         // one slot tolerance for the hourly boundary.
         if (refined != null
