@@ -3,14 +3,14 @@
 # Usage: tools/simulator_gate.sh [outdir]
 # Env: SDK (default ~/.Garmin/ConnectIQ/Sdks/connectiq-sdk-lin-9.3.1),
 #      JAVA_HOME_BIN, DEV_KEY, SIM_LIBS (extra LD_LIBRARY_PATH for simulator),
-#      GATE_MIN_HEADROOM (bytes, default 8192)
+#      GATE_MIN_HEADROOM (bytes, default 12288, aim 15360)
 set -u
 cd "$(dirname "$0")/.."
 OUT="${1:-/tmp/seg34-gate}"
 SDK="${SDK:-$HOME/.Garmin/ConnectIQ/Sdks/connectiq-sdk-lin-9.3.1}"
 JAVA="${JAVA_HOME_BIN:-$HOME/workspace/ciq-local/jre/bin}/java"
 KEY="${DEV_KEY:-$HOME/workspace/connectiq-toolchain/private/developer_key.der}"
-MIN_HEADROOM="${GATE_MIN_HEADROOM:-8192}"
+MIN_HEADROOM="${GATE_MIN_HEADROOM:-12288}"
 SIM_LIBS="${SIM_LIBS:-$HOME/workspace/ciq-local/simlibs/root/usr/lib/x86_64-linux-gnu}"
 [ -d "$SIM_LIBS" ] && export LD_LIBRARY_PATH="$SIM_LIBS:${LD_LIBRARY_PATH:-}"
 export PATH="$(dirname "$JAVA"):$PATH"
@@ -57,10 +57,10 @@ assert x['valueType']=='string' and x['configType']=='alphaNumeric', x
 assert x['defaultValue']=='' and x['configRequired']==False, x
 print('owmApiKeyV3 schema ok: string alphaNumeric default blank')
 import collections
-assert len(d['settings']) == 85, len(d['settings'])
-assert len({x['key'] for x in d['settings']}) == 85
+assert len(d['settings']) == 83, len(d['settings'])
+assert len({x['key'] for x in d['settings']}) == 83
 counts = collections.Counter((x['valueType'], x['configType']) for x in d['settings'])
-assert counts == {('number','list'):62, ('string','alphaNumeric'):11,
+assert counts == {('number','list'):62, ('string','alphaNumeric'):9,
                   ('boolean','boolean'):11, ('number','numeric'):1}, counts
 by = {x['key']: x for x in d['settings']}
 assert [o['value'] for o in by['weatherProvider']['configOptions']] == [0,1,2]
@@ -68,7 +68,7 @@ for line in ('weatherLine1Shows','weatherLine2Shows'):
     vals = [o['value'] for o in by[line]['configOptions']]
     assert all(v in vals for v in (60,61,77,79)), (line, vals)
 assert all(not x['configReadonly'] for x in d['settings'])
-print('settings schema ok: 85 unique, 62 list, 11 alphaNumeric, 11 boolean, 1 numeric')
+print('settings schema ok: 83 unique, 62 list, 9 alphaNumeric, 11 boolean, 1 numeric')
 # v1.0.14: string settings save poison check. Every alphaNumeric field
 # needs explicit maxLength covering its default, and defaults must not
 # contain characters alphaNumeric editors reject ('#', '\\', '<', '>',
@@ -95,6 +95,8 @@ python3 tools/settings_save_sim.py out/fixed-settings.json \
 grep -E "SETTINGS_SIM FAIL" ../settings-sim.log \
   && fail "settings save simulator failures"
 tail -1 ../settings-sim.log
+python3 tools/settings_structural_golden.py out/fixed-settings.json > ../settings-structural.log 2>&1 || { cat ../settings-structural.log; fail "settings structural golden"; }
+cat ../settings-structural.log
 echo "build ok: $(stat -c%s out/fixed.prg) prg, $(stat -c%s out/beta.iq) iq"
 sha256sum out/fixed.prg out/test.prg out/beta.iq
 
@@ -105,9 +107,28 @@ s = open('source/Segment34View.mc').read()
 needle = "    function onUpdate(dc as Dc) as Void {\n"
 probe = needle + ('        var _gs = System.getSystemStats(); '
   'System.println("GATE_MEM used=" + _gs.usedMemory + " total=" + _gs.totalMemory'
-  ' + " free=" + _gs.freeMemory);\n')
+  ' + " free=" + _gs.freeMemory); '
+  '_gateCount++; if (_gateCount == 5) { getApp().onSettingsChanged(); '
+  'var _gp = System.getSystemStats(); '
+  'System.println("SETTINGS_PEAK phase=postChange free=" + _gp.freeMemory); }\n')
 assert s.count(needle) == 1, s.count(needle)
-open('source/Segment34View.mc', 'w').write(s.replace(needle, probe))
+s = s.replace(needle, probe)
+anchor = "    hidden var visible as Boolean = true;\n"
+assert s.count(anchor) == 1
+s = s.replace(anchor, anchor + "    hidden var _gateCount as Number = 0;\n")
+open('source/Segment34View.mc', 'w').write(s)
+# Settings-change peak probe (gate only): print free memory at entry/exit
+# of app onSettingsChanged. Simulator cannot inject phone editor/sync/
+# SET merge, so this measures app-side reload peak only.
+a = open('source/Segment34App.mc').read()
+old = "    function onSettingsChanged() as Void {\n"
+new = old + '      var _ss = System.getSystemStats(); System.println("SETTINGS_PEAK phase=entry free=" + _ss.freeMemory);\n'
+assert a.count(old) == 1
+a = a.replace(old, new)
+old2 = "      }\n    }\n\n    // Provider prefix"
+new2 = '      }\n      var _se = System.getSystemStats(); System.println("SETTINGS_PEAK phase=exit free=" + _se.freeMemory);\n    }\n\n    // Provider prefix'
+assert a.count(old2) == 1, a.count(old2)
+open('source/Segment34App.mc', 'w').write(a.replace(old2, new2))
 PY
 J -o out/probe.prg -f monkey.jungle -y "$KEY" -d fr970 -w -r >>../build.log 2>&1 \
   || { tail -20 ../build.log; fail "probe build"; }
@@ -163,6 +184,11 @@ print(f'simulator startup ok: {len(samples)} memory samples, '
       f'peak used={peak} total={total} headroom={headroom} bytes '
       f'({headroom * 100 // total}% free at peak)')
 assert headroom >= floor, f'headroom {headroom} < floor {floor}'
+peaks = re.findall(r'SETTINGS_PEAK phase=(\w+) free=(\d+)', log)
+assert [p for p, f in peaks] == ['entry', 'exit', 'postChange'], peaks
+min_free = min(int(f) for p, f in peaks)
+print(f'settings-change probe ok: phases={peaks} minFree={min_free}')
+assert min_free >= floor, f'settings peak free {min_free} < floor {floor}'
 PY
 [ -s "$OUT/simulator.png" ] || fail "screenshot missing/empty"
 [ "$(stat -c%s "$OUT/simulator.png")" -gt 10000 ] \

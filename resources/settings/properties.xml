@@ -37,8 +37,6 @@
     <property id="weatherLine2Shows" type="number">61</property>
     <property id="weatherFormat1V3" type="string">oc</property>
     <property id="weatherFormat2V3" type="string">px</property>
-    <property id="nextEventTitleV3" type="string"></property>
-    <property id="nextEventStartV3" type="string"></property>
     <property id="fieldLayout" type="number">0</property>
     <property id="leftValueShows" type="number">5</property>
     <property id="middleValueShows" type="number">9</property>

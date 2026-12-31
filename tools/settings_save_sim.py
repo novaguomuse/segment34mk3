@@ -127,7 +127,7 @@ def check(name, cond, detail=''):
 def main(path):
     d = json.load(open(path))
     schema = {x['key']: x for x in d['settings']}
-    assert len(schema) == 85, len(schema)
+    assert len(schema) == 83, len(schema)
 
     # Schema/defaults cannot poison their own form.
     for k, x in schema.items():

@@ -1,7 +1,7 @@
 # Segment34 regression matrix v1.0.0 to v1.0.14 pending
 
 No beta upload until `tools/simulator_gate.sh` (build + all unit tests +
-25s startup, peak headroom >= 8192) and `tools/simulator_scenarios.sh`
+25s startup, peak headroom >= 12288) and `tools/simulator_scenarios.sh`
 (8 seeded Line1/Line2 storage scenarios, rendered text + screenshots) pass
 on the exact candidate.
 
@@ -18,7 +18,7 @@ on the exact candidate.
 | 1.0.9 | `HEAVY RAIN` no suffix after rain started: only first transition stored | Store transition sequence, resolve by current wet/dry, mismatch recovery | `testRainForecastTransitionSequence`; scenario 0 `HVY RAIN DRY 8H`, scenario 5 past-start `MOD RAIN DRY 34H` |
 | 1.0.10 | Line1 blank wrong-day tomorrow, stale top, battery threshold 20% | Wrong-day/blank forces full forecast, face-show recheck, 48h suffix, battery 10% hourly | `testTomorrowWeatherStaleDayBlank`, `testFetchPolicyIntervals` (10/11/charging); scenario 4 wrong-day guard |
 | 1.0.11 | Blank Line1/Line2 matrix, settings key-save IQ error, then OOM crash on update | Blank QA matrix, unified wet, error no override, crash guards, safe property getters; OOM root cause: release bytecode over 128KB watch-face limit | `testLineBlankQaMatrix`, `testSafePropertyGetters`, `testGateCorruptStorageNoCrash`; scenario 3 error override; before: v1.0.11 simulator/device OOM, after: gate headroom |
-| 1.0.12 | Compile-only proof insufficient; headroom 4,704 bytes | Mandatory simulator gate, memory trim: lazy graph renderers, AMOLED palettes to string resource, font dedupe, lazy AOD font/pattern, packed condition tables | Gate: all unit tests pass, startup peak headroom >= 8192, screenshot; scenarios 0-9 rendered text verified |
+| 1.0.12 | Compile-only proof insufficient; headroom 4,704 bytes | Mandatory simulator gate, memory trim: lazy graph renderers, AMOLED palettes to string resource, font dedupe, lazy AOD font/pattern, packed condition tables | Gate: all unit tests pass, startup peak headroom >= 12288, screenshot; scenarios 0-9 rendered text verified |
 
 ## E2E coverage areas
 
@@ -31,7 +31,7 @@ on the exact candidate.
 | Weather tomorrow permutations | `testGateTomorrowMatrixPermutations`: 8 conditions x plain/wrong-day/range/PM |
 | Time of day | `testGateFetchTimeOfDayMatrix`: awake, before sleep, sleep, wake-1h, wake before 01:00 |
 | Rendered face | `tools/simulator_scenarios.sh` scenarios 0-9 screenshots + L1/L2/TOP log assertions |
-| Memory | Gate GATE_MEM probe, peak headroom floor 8192 bytes |
+| Memory | Gate GATE_MEM probe, peak headroom floor 12288 bytes |
 | 1.0.13 | OWM key blank readback; provider Garmin + weather-data fields UNKNOWN/blank from stale cross-provider storage | Provider switch clears cached weather; all-property roundtrip + provider/field combo gate tests; compiled schema check | Gate tests + schema; device settings-sync proof pending |
 | 1.0.14 pending | OWM key + location override blank after save on device; upstream saved | Explicit maxLength all alphaNumeric, `#`-free baked color defaults (dual-format parser), space-separator location, gate save-safe default validation | Gate tests + compiled schema; device save proof pending |
 | 1.0.15 | Line2 `UNKNOWN`, Line1 blank, no root cause visible | Compact error codes both lines, compact detail + stored last-error log, fresh key/location/color property IDs bypass old SET entries, blank-key simulator before/after proof | `testGateBlankOwmKeyUnknownThenValidCurrent`, `testGateWeatherErrorCodesAndDebugLog`; scenarios 8 E01, 9 E09 |

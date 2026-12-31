@@ -476,7 +476,7 @@ class DataHelper {
     // Next calendar event time, manual title only (field 78).
     // Garmin longLabel is generic Next Event, proven on device.
     function getCalendarEventTitleVal(width as Number) as String {
-        var title = Application.Properties.getValue("nextEventTitleV3") as String?;
+        var title = null;
         var maxChars = (width >= 10) ? 15 : width;
         var useTitle = (title != null && (title as String).length() > 0)
             ? title as String : "";

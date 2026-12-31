@@ -164,7 +164,7 @@ the summary strictly (Ran N == passed, failed=errors=0, no FAIL/ERROR
 lines) and accepts only exit 0/1; timeout/other exits fail. Startup
 evidence is a gate-only probe build printing GATE_MEM used/total/free
 every onUpdate for 25s: at least 10 samples, peak headroom at least
-8192 bytes, plus a non-trivial screenshot. Simulator libraries live in
+12288 bytes (aim 15360), plus a non-trivial screenshot. Simulator libraries live in
 ~/workspace/ciq-local/simlibs (not /tmp, which is wiped).
 
 Settings-save simulation: simulator `Properties.setValue` bypasses the

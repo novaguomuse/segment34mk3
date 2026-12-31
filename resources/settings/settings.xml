@@ -421,14 +421,6 @@
         <settingConfig type="alphaNumeric" maxLength="32" />
     </setting>
 
-    <setting propertyKey="@Properties.nextEventTitleV3" title="@Strings.settings_next_event_title">
-        <settingConfig type="alphaNumeric" maxLength="64" />
-    </setting>
-
-    <setting propertyKey="@Properties.nextEventStartV3" title="@Strings.settings_next_event_start">
-        <settingConfig type="alphaNumeric" maxLength="32" />
-    </setting>
-
     <setting propertyKey="@Properties.dateFieldShows" title="@Strings.settings_line_below_clock">
         <settingConfig type="list">
             <listEntry value="-2">@Strings.settings_hidden</listEntry>

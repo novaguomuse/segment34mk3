@@ -31,6 +31,9 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
+### v1.0.18 (pending)
+- Memory trim for settings-save headroom: graph rendering, Open-Meteo provider, and manual next-event title settings removed from personal beta. Gate floor raised to 12288 bytes headroom, aim 15360; settings-change peak probe and structural golden schema tests added.
+
 ### v1.0.17
 - Strict alphaNumeric settings defaults: every string default is [A-Za-z0-9] only (custom colors concatenated 78 chars, formats/date/tz without space or comma), fresh V3 property IDs for all 11 string settings. v1.0.16 device whole-form save failure (provider reverts, key blank after reinstall) replicated in gate strict-editor model.
 - Theme parser accepts concatenated, spaced, and #-prefixed color strings.
@@ -54,7 +57,7 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ### v1.0.12
 - Fix v1.0.11 Out Of Memory crash on update: compact condition-name mapping (no 54-entry arrays), bitmask wet-condition check, test helpers excluded from release via testonly annotation.
-- Mandatory simulator gate `tools/simulator_gate.sh`: fr970 build, all unit tests, 25s simulator startup no crash/OOM, peak memory headroom at least 8192 bytes, before any upload.
+- Mandatory simulator gate `tools/simulator_gate.sh`: fr970 build, all unit tests, 25s simulator startup no crash/OOM, peak memory headroom at least 12288 bytes, before any upload.
 - Memory trim, no feature loss: lazy graph renderers, AMOLED palettes in string resource, font dedupe, lazy AOD font/pattern, packed condition tables.
 - Seeded Line1/Line2 simulator scenarios `tools/simulator_scenarios.sh` and v1.0.0-v1.0.12 regression matrix `tools/REGRESSION_MATRIX.md`.
 
