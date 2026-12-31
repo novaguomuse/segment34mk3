@@ -676,3 +676,12 @@ function testGateSettingsSaveFailureOutcomes(logger as Test.Logger) as Boolean {
     Background.deleteTemporalEvent();
     return ok;
 }
+
+// Date spacing: strict alphaNumeric default "ond" displays THU DEC 31,
+// explicit spaced format unchanged. Settings default stays save-safe.
+(:test)
+function testGateDateCustomFormatSpacing(logger as Test.Logger) as Boolean {
+    var info = Time.Gregorian.info(new Time.Moment(1798734540), Time.FORMAT_SHORT);
+    return formatCustomDate(info, "ond", 0).equals("THU DEC 31")
+        && formatCustomDate(info, "o n d", 0).equals("THU DEC 31");
+}

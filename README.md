@@ -31,6 +31,11 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
+### v1.0.19 pending
+- Fix One Call hourly pagination: live next URLs use http://, parser required https:// and aborted after page 1, leaving Line1 E09 and Line2 without dry suffix. Accept both schemes for hourly and 15-minute segments.
+- Free fallback numeric casts accept integer or float JSON numbers; current success no longer masks forecast E05/E06.
+- Date spacing: strict alphaNumeric default ond displays THU DEC 31.
+
 ### v1.0.18
 - Memory trim for settings-save headroom: graph rendering, Open-Meteo provider, and manual next-event title settings removed from personal beta. Gate floor raised to 12288 bytes headroom, aim 15360; settings-change peak probe and structural golden schema tests added.
 

@@ -91,7 +91,9 @@ function formatDate(propDateFormat as Number, propDateCustomFormat as String, pr
 }
 
 function formatCustomDate(today as Time.Gregorian.Info, propDateCustomFormat as String, propWeekOffset as Number) as String {
-    var fmt = propDateCustomFormat;
+    // Strict alphaNumeric default "ond" (spaces removed for settings
+    // save safety) displays as the approved "o n d": THU DEC 31.
+    var fmt = propDateCustomFormat.equals("ond") ? "o n d" : propDateCustomFormat;
     var result = "";
     var i = 0;
     while(i < fmt.length()) {

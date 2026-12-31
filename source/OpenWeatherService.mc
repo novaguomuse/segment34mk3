@@ -117,7 +117,14 @@ class OpenWeatherService {
         }
         cc_data["observationLocationPosition"] = [_lat, _lon];
         cc_data["timestamp"] = now;
-        WeatherError.clear();
+        // Current success must not mask a forecast failure (E05/E06):
+        // current-only cycles otherwise clear it and Line1 shows only
+        // E09, losing the forecast root cause.
+        var errCode = Application.Storage.getValue("wx_error_code");
+        if (!(errCode instanceof Number)
+                || ((errCode as Number) != 5 && (errCode as Number) != 6)) {
+            WeatherError.clear();
+        }
         Application.Storage.setValue("current_conditions", cc_data);
         Application.Storage.setValue("wx_last_update", now);
         if (_forecastDue) { fetchForecast(); return; }
@@ -316,11 +323,19 @@ class OpenWeatherService {
     }
 
     static function parseOneCallNextSegment(url as String, segment as String) as Array {
-        var prefix = "https://api.openweathermap.org/data/4.0/onecall/timeline/"
+        // Live One Call next URLs use http:// (verified Dec 31, 2026),
+        // not https://. Requiring https aborted pagination after page 1
+        // and forced free fallback, leaving tomorrow/transition missing.
+        var path = "api.openweathermap.org/data/4.0/onecall/timeline/"
             + segment + "?";
+        var prefix = "https://" + path;
         if (url.length() <= prefix.length()
                 || !url.substring(0, prefix.length()).equals(prefix)) {
-            return [0, 0] as Array;
+            prefix = "http://" + path;
+            if (url.length() <= prefix.length()
+                    || !url.substring(0, prefix.length()).equals(prefix)) {
+                return [0, 0] as Array;
+            }
         }
         return [queryParamNumber(url, "start"),
             queryParamNumber(url, "cnt")] as Array;
@@ -775,11 +790,11 @@ class OpenWeatherService {
         var main = data.get("main") as Dictionary?;
         if (main != null) {
             var temp = main.get("temp");
-            if (temp != null) { cc_data["temperature"] = Math.round(temp as Float).toNumber(); }
+            if (temp != null) { cc_data["temperature"] = Math.round((temp as Numeric).toFloat()).toNumber(); }
             var feelsLike = main.get("feels_like");
             if (feelsLike != null) { cc_data["feelsLikeTemperature"] = (feelsLike as Numeric).toFloat(); }
             var humidity = main.get("humidity");
-            if (humidity != null) { cc_data["relativeHumidity"] = humidity as Number; }
+            if (humidity != null) { cc_data["relativeHumidity"] = (humidity as Numeric).toNumber(); }
             // High/low come from forecast aggregation (owm_forecast_high/low), not
             // from the current-conditions endpoint whose temp_max/temp_min only
             // reflect the current 3-hour observation window.
@@ -800,11 +815,11 @@ class OpenWeatherService {
         var wind = data.get("wind") as Dictionary?;
         if (wind != null) {
             var speed = wind.get("speed");
-            if (speed != null) { cc_data["windSpeed"] = (speed as Float).toFloat(); }
+            if (speed != null) { cc_data["windSpeed"] = (speed as Numeric).toFloat(); }
             var deg = wind.get("deg");
-            if (deg != null) { cc_data["windBearing"] = deg as Number; }
+            if (deg != null) { cc_data["windBearing"] = (deg as Numeric).toNumber(); }
             var gust = wind.get("gust");
-            if (gust != null) { cc_data["windGust"] = (gust as Float).toFloat(); }
+            if (gust != null) { cc_data["windGust"] = (gust as Numeric).toFloat(); }
         }
 
         var rain = data.get("rain") as Dictionary?;
@@ -812,11 +827,11 @@ class OpenWeatherService {
         var precipMmh = 0.0f;
         if (rain != null) {
             var r1h = rain.get("1h");
-            if (r1h != null) { precipMmh += (r1h as Float).toFloat(); }
+            if (r1h != null) { precipMmh += (r1h as Numeric).toFloat(); }
         }
         if (snow != null) {
             var s1h = snow.get("1h");
-            if (s1h != null) { precipMmh += (s1h as Float).toFloat(); }
+            if (s1h != null) { precipMmh += (s1h as Numeric).toFloat(); }
         }
         if (precipMmh > 0.0f) { cc_data["precipitationAmount"] = precipMmh; }
 
@@ -825,8 +840,8 @@ class OpenWeatherService {
             var w0 = weather[0] as Dictionary;
             var id = w0.get("id");
             if (id != null) {
-                cc_data["condition"] = owmCodeToGarmin(id as Number);
-                cc_data["owmConditionId"] = id as Number;
+                cc_data["condition"] = owmCodeToGarmin((id as Numeric).toNumber());
+                cc_data["owmConditionId"] = (id as Numeric).toNumber();
             }
         }
 
@@ -842,7 +857,7 @@ class OpenWeatherService {
         if (cityName != null) { cc_data["cityName"] = cityName as String; }
 
         var dt = data.get("dt");
-        if (dt != null) { cc_data["observationTime"] = dt as Number; }
+        if (dt != null) { cc_data["observationTime"] = (dt as Numeric).toNumber(); }
         if (cc_data.get("condition") == null) {
             WeatherError.set(6, responseCode);
             if (_forecastDue) { fetchForecast(); } else { scheduleNext(false); }
@@ -874,44 +889,44 @@ class OpenWeatherService {
             var tmp = {} as Dictionary;
 
             var dt = entry.get("dt");
-            if (dt != null) { tmp["forecastTime"] = dt as Number; }
+            if (dt != null) { tmp["forecastTime"] = (dt as Numeric).toNumber(); }
 
             var weather = entry.get("weather") as Array?;
             if (weather != null && weather.size() > 0) {
                 var w0 = weather[0] as Dictionary;
                 var id = w0.get("id");
-                if (id != null) { tmp["condition"] = owmCodeToGarmin(id as Number); tmp["owmConditionId"] = id as Number; }
+                if (id != null) { tmp["condition"] = owmCodeToGarmin((id as Numeric).toNumber()); tmp["owmConditionId"] = (id as Numeric).toNumber(); }
             }
 
             var main = entry.get("main") as Dictionary?;
             if (main != null) {
                 var temp = main.get("temp");
-                if (temp != null) { tmp["temperature"] = Math.round(temp as Float).toNumber(); }
+                if (temp != null) { tmp["temperature"] = Math.round((temp as Numeric).toFloat()).toNumber(); }
             }
 
             var wind = entry.get("wind") as Dictionary?;
             if (wind != null) {
                 var speed = wind.get("speed");
-                if (speed != null) { tmp["windSpeed"] = (speed as Float).toFloat(); }
+                if (speed != null) { tmp["windSpeed"] = (speed as Numeric).toFloat(); }
                 var deg = wind.get("deg");
-                if (deg != null) { tmp["windBearing"] = deg as Number; }
+                if (deg != null) { tmp["windBearing"] = (deg as Numeric).toNumber(); }
                 var gust = wind.get("gust");
-                if (gust != null) { tmp["windGust"] = (gust as Float).toFloat(); }
+                if (gust != null) { tmp["windGust"] = (gust as Numeric).toFloat(); }
             }
 
             var pop = entry.get("pop");
-            if (pop != null) { tmp["precipitationChance"] = Math.round((pop as Float) * 100).toNumber(); }
+            if (pop != null) { tmp["precipitationChance"] = Math.round((pop as Numeric).toFloat() * 100).toNumber(); }
 
             var rain = entry.get("rain") as Dictionary?;
             var snow = entry.get("snow") as Dictionary?;
             var precipMm = 0.0f;
             if (rain != null) {
                 var r3h = rain.get("3h");
-                if (r3h != null) { precipMm += (r3h as Float).toFloat(); }
+                if (r3h != null) { precipMm += (r3h as Numeric).toFloat(); }
             }
             if (snow != null) {
                 var s3h = snow.get("3h");
-                if (s3h != null) { precipMm += (s3h as Float).toFloat(); }
+                if (s3h != null) { precipMm += (s3h as Numeric).toFloat(); }
             }
             if (precipMm > 0.0f) { tmp["precipitationAmount"] = precipMm; }
             var owmId = tmp.get("owmConditionId") as Number?;
@@ -938,11 +953,11 @@ class OpenWeatherService {
                 var tMax = fMain.get("temp_max");
                 var tMin = fMain.get("temp_min");
                 if (tMax != null) {
-                    var v = Math.round(tMax as Float).toNumber();
+                    var v = Math.round((tMax as Numeric).toFloat()).toNumber();
                     if (dailyHigh == null || v > (dailyHigh as Number)) { dailyHigh = v; }
                 }
                 if (tMin != null) {
-                    var v2 = Math.round(tMin as Float).toNumber();
+                    var v2 = Math.round((tMin as Numeric).toFloat()).toNumber();
                     if (dailyLow == null || v2 < (dailyLow as Number)) { dailyLow = v2; }
                 }
             }

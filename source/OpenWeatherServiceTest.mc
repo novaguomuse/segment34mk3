@@ -143,7 +143,7 @@ function testOneCallPageFixture(logger as Test.Logger) as Boolean {
              "rain" => {"1h" => 2}}
         ],
         "prev" => "https://api.openweathermap.org/data/4.0/onecall/timeline/1h?cnt=4&lat=37.6600&lon=-122.4100&start=" + (start - 14400).toString() + "&appid=KEY",
-        "next" => "https://api.openweathermap.org/data/4.0/onecall/timeline/1h?cnt=4&lat=37.6600&lon=-122.4100&start=" + (start + 7200).toString() + "&appid=KEY"
+        "next" => "http://api.openweathermap.org/data/4.0/onecall/timeline/1h?cnt=4&lat=37.6600&lon=-122.4100&start=" + (start + 7200).toString() + "&appid=KEY"
     } as Dictionary;
     var r = OpenWeatherService.parseOneCallPage(page, start, 0, 4);
     var entries = r[1] as Array;
@@ -217,7 +217,7 @@ function testRefine15SnowTransitionAndFixture(logger as Test.Logger) as Boolean 
          "weather" => [{"id" => 600, "main" => "Snow"}]},
         {"dt" => start + 1800, "temp" => 2, "pop" => 0,
          "weather" => [{"id" => 800, "main" => "Clear"}]}],
-        "next" => "https://api.openweathermap.org/data/4.0/onecall/timeline/15min?cnt=4&start=" + (start + 2700).toString() + "&appid=KEY"} as Dictionary;
+        "next" => "http://api.openweathermap.org/data/4.0/onecall/timeline/15min?cnt=4&start=" + (start + 2700).toString() + "&appid=KEY"} as Dictionary;
     var r = OpenWeatherService.parseOneCallPageStep(page, start, 0, 4, 900, "15min");
     var entries = r[1] as Array;
     var tr = OpenWeatherService.transitionFromEntries(entries, 0);
@@ -426,4 +426,47 @@ function checkTransitionNeedsForecastMismatch() as Boolean {
             {"owmConditionId" => 502} as Dictionary) == 1
         && OpenWeatherService.currentWetFromDictionary(
             {"owmConditionId" => 701} as Dictionary) == 0;
+}
+
+// Dec 31, 2026 08:29 PST device: top 50F 05:00, Line1 ERR E09 TMRW,
+// Line2 MODERATE RAIN no dry suffix. Live One Call next URL is http://;
+// https-only parsing aborted pagination after 4 slots. Exact storage
+// before: current 501 only, no rain_forecast/tomorrow_weather.
+(:test)
+function testDec31HttpNextTomorrowAndDrySuffix(logger as Test.Logger) as Boolean {
+    var now = 1798734540; // Dec 31, 2026 08:29 PST
+    var start = 1798732800; // 08:00 PST
+    var before = WeatherDisplayHelper.formatSmartWeatherLine(501, 3, null, now);
+    var page = {"data" => [
+        {"dt" => start, "pop" => 0.74f, "weather" => [{"id" => 500}]},
+        {"dt" => start + 3600, "pop" => 1, "weather" => [{"id" => 500}]},
+        {"dt" => start + 7200, "pop" => 0.55f, "weather" => [{"id" => 803}]},
+        {"dt" => start + 10800, "pop" => 0.49f, "weather" => [{"id" => 500}]}],
+        "next" => "http://api.openweathermap.org/data/4.0/onecall/timeline/1h?cnt=4&lat=37.6614&lon=-122.4190&start="
+            + (start + 14400).toString() + "&appid=KEY"} as Dictionary;
+    var parsed = OpenWeatherService.parseOneCallPage(page, start, 0, 4);
+    if (parsed[0] != true || parsed[2] != start + 14400 || parsed[3] != 4) {
+        return false;
+    }
+    // Full horizon shape live that morning: wet through 11:00 PST,
+    // dry 12:00, tomorrow dry until rain 11:00 Jan 1.
+    var entries = [] as Array;
+    for (var i = 0; i < 38; i++) {
+        var t = start + i * 3600;
+        var wet = (i <= 3 || i == 27 || i == 28 || i == 29) ? 1 : 0;
+        var e = makeTransitionEntry(t, wet, wet == 1 ? 80 : 10);
+        e["condition"] = wet == 1 ? 3 : 20;
+        e["owmConditionId"] = wet == 1 ? 501 : 804;
+        entries.add(e);
+    }
+    var tr = OpenWeatherService.resolveTransition(entries, null, null, now, 3600, 1);
+    var tomorrow = RainForecast.tomorrowFromEntries(entries, now, -28800);
+    var line2 = WeatherDisplayHelper.formatSmartWeatherLine(501, 3, tr, now);
+    var line1 = tomorrow == null ? "" : WeatherDisplayHelper.formatTomorrowWeatherLine(
+        tomorrow, tomorrow[0] as Number, -28800);
+    logger.debug("DEC31 before=[" + before + "] L1=[" + line1 + "] L2=[" + line2 + "]");
+    return before.equals("MODERATE RAIN")
+        && tr != null && tr[0] == 1 && tr[1] == start + 4 * 3600
+        && line2.equals("MOD RAIN DRY 4H")
+        && tomorrow != null && line1.equals("TMRW RAIN 11AM");
 }
