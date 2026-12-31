@@ -257,3 +257,28 @@ function testGateProviderFieldCombos(logger as Test.Logger) as Boolean {
         && Application.Storage.getValue("rain_forecast") == null
         && Application.Storage.getValue("tomorrow_weather") == null;
 }
+
+// v1.0.14 string-settings save: baked color defaults carry no '#'
+// (alphaNumeric validation may reject it and poison whole-form save);
+// parser accepts both forms. Location override accepts space separator.
+(:test)
+function testGateStringSettingsSaveSafe(logger as Test.Logger) as Boolean {
+    var tm = new ThemeManager();
+    var noHash = "000000 ff6600 000000 000000 ff6600 000000 cc5200 e65c00 000000 cc5200 cc5200 cc5200 cc5200";
+    tm.resetNightMode();
+    tm.update(0, 30, -1, 0, noHash, "", null);
+    if (tm.colors.size() != 13 || tm.colors[1] != 0xff6600
+            || tm.colors[7] != 0xe65c00) { return false; }
+    var day = "000000 ec5800 000000 000000 dbeafe 000000 3a86ff dbeafe 000000 3a86ff 3a86ff 3a86ff dbeafe";
+    tm.resetNightMode();
+    tm.update(0, 31, -1, 0, "", day, null);
+    if (tm.colors.size() != 13 || tm.colors[1] != 0xec5800) { return false; }
+    var comma = Segment34App.parseLocationOverride("37.66141,-122.41904");
+    var space = Segment34App.parseLocationOverride("37.66141 -122.41904");
+    if (comma == null || space == null) { return false; }
+    if ((comma[0] - 37.66141f).abs() > 0.0001f
+            || (space[1] + 122.41904f).abs() > 0.0001f) { return false; }
+    return Segment34App.parseLocationOverride("") == null
+        && Segment34App.parseLocationOverride("999,999") == null
+        && Segment34App.parseLocationOverride("abc") == null;
+}

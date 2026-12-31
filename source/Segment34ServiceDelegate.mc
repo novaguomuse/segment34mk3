@@ -48,21 +48,11 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
 
         var locRaw = Application.Properties.getValue("owmLocationOverride");
         var locationOverride = locRaw instanceof String ? locRaw as String : "";
-        if (locationOverride != null && locationOverride.length() > 0) {
-            var commaPos = locationOverride.find(",");
-            if (commaPos != null && commaPos > 0) {
-                var latStr = locationOverride.substring(0, commaPos);
-                var lonStr = locationOverride.substring(commaPos + 1, locationOverride.length());
-                if (latStr != null && lonStr != null) {
-                    var parsedLat = latStr.toFloat();
-                    var parsedLon = lonStr.toFloat();
-                    if (parsedLat != null && parsedLon != null) {
-                        lat = parsedLat;
-                        lon = parsedLon;
-                        hasLocation = true;
-                    }
-                }
-            }
+        var parsedLoc = Segment34App.parseLocationOverride(locationOverride);
+        if (parsedLoc != null) {
+            lat = parsedLoc[0];
+            lon = parsedLoc[1];
+            hasLocation = true;
         }
 
         if (!hasLocation) {

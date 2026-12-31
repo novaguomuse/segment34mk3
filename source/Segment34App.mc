@@ -61,6 +61,24 @@ class Segment34App extends Application.AppBase {
         return v instanceof String ? v as String : "";
     }
 
+    // Location override "lat,lon" or "lat lon": alphaNumeric settings
+    // editors may reject comma, so space separator must also parse.
+    // Returns [lat, lon] floats or null.
+    static function parseLocationOverride(raw as String?) as Array<Float>? {
+        if (raw == null || (raw as String).length() == 0) { return null; }
+        var s = raw as String;
+        var sep = s.find(",");
+        if (sep == null) { sep = s.find(" "); }
+        if (sep == null || sep == 0) { return null; }
+        var lat = s.substring(0, sep).toFloat();
+        var lon = s.substring(sep + 1, s.length()).toFloat();
+        if (lat == null || lon == null) { return null; }
+        if (lat < -90.0f || lat > 90.0f || lon < -180.0f || lon > 180.0f) {
+            return null;
+        }
+        return [lat as Float, lon as Float] as Array<Float>;
+    }
+
     hidden function currentWeatherSignature() as String {
         return weatherSettingsSignature(
             safeNumber(Application.Properties.getValue("weatherProvider"), 0),

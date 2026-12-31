@@ -31,6 +31,10 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
+### v1.0.14 (pending)
+- String settings save fix: explicit maxLength on all 11 alphaNumeric settings, baked custom-color defaults without `#` (parser accepts both forms), location override accepts space separator. One invalid alphaNumeric field can reject whole-form save, reverting OWM key/location.
+- Gate: compiled string defaults validated save-safe (maxLength covers default, no editor-rejected characters).
+
 ### v1.0.13
 - Provider switch clears cached weather from previous provider, preventing stale UNKNOWN/blank lines after switching to Garmin or back.
 - Gate: all 85 properties roundtrip, provider x Line1/Line2 field combinations, compiled settings schema counts/options.

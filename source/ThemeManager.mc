@@ -109,10 +109,17 @@ class ThemeManager {
     }
 
     hidden function _parseThemeString(override as String) as Array<Graphics.ColorType> {
-        if(override == null or override.length() < 103) { return _setColorTheme(-1); }
+        // Accept "#rrggbb ..." (103 chars, user-entered) and
+        // "rrggbb ..." (90 chars, baked beta default: alphaNumeric
+        // settings validation may reject '#' on save).
+        if(override == null or override.length() < 90) { return _setColorTheme(-1); }
+        var hash = override.substring(0, 1).equals("#");
+        if(hash and override.length() < 103) { return _setColorTheme(-1); }
+        var step = hash ? 8 : 7;
+        var off = hash ? 1 : 0;
         var ret = [] as Array<Graphics.ColorType>;
-        for(var i=0; i + 7 <= override.length(); i += 8) {
-            var color_str = override.substring(i+1, i+7);
+        for(var i=0; i + off + 6 <= override.length(); i += step) {
+            var color_str = override.substring(i+off, i+off+6);
             if(color_str == null) { return _setColorTheme(-1); }
             var color = color_str.toNumberWithBase(16);
             if(color == null or color < 0 or color > 16777215) {

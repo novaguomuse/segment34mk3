@@ -69,6 +69,19 @@ for line in ('weatherLine1Shows','weatherLine2Shows'):
     assert all(v in vals for v in (60,61,77,79)), (line, vals)
 assert all(not x['configReadonly'] for x in d['settings'])
 print('settings schema ok: 85 unique, 62 list, 11 alphaNumeric, 11 boolean, 1 numeric')
+# v1.0.14: string settings save poison check. Every alphaNumeric field
+# needs explicit maxLength covering its default, and defaults must not
+# contain characters alphaNumeric editors reject ('#', '\\', '<', '>',
+# '&', '%', '+'): one invalid field can reject the whole form save,
+# reverting OWM key/location. Comma/space kept (upstream defaults had
+# them and saved).
+import re
+for x in d['settings']:
+    if x['configType'] != 'alphaNumeric': continue
+    assert x['configMaxLength'], (x['key'], 'missing maxLength')
+    assert len(x['defaultValue']) <= x['configMaxLength'], x['key']
+    assert re.fullmatch(r'[A-Za-z0-9 ,]*', x['defaultValue']), (x['key'], x['defaultValue'])
+print('string defaults save-safe: maxLength explicit, no rejected chars')
 PYEOF
 echo "build ok: $(stat -c%s out/fixed.prg) prg, $(stat -c%s out/beta.iq) iq"
 sha256sum out/fixed.prg out/test.prg out/beta.iq
