@@ -31,7 +31,7 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
-### v1.0.17 (pending)
+### v1.0.17
 - Strict alphaNumeric settings defaults: every string default is [A-Za-z0-9] only (custom colors concatenated 78 chars, formats/date/tz without space or comma), fresh V3 property IDs for all 11 string settings. v1.0.16 device whole-form save failure (provider reverts, key blank after reinstall) replicated in gate strict-editor model.
 - Theme parser accepts concatenated, spaced, and #-prefixed color strings.
 
