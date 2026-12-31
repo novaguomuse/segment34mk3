@@ -1,6 +1,6 @@
 #!/bin/bash
 # Seeded Line1/Line2 simulator scenarios (gate-only copy, never uploaded).
-# Rotates 8 storage scenarios every 7s, prints rendered Line1/Line2/top,
+# Rotates 10 storage scenarios every 7s, prints rendered Line1/Line2/top,
 # screenshots each. Usage: tools/simulator_scenarios.sh [outdir]
 set -u
 cd "$(dirname "$0")/.."
@@ -40,6 +40,7 @@ seed = '''
             "precipitationChance" => 80,
             "observationLocationPosition" => [37.66f, -122.42f]} as Dictionary;
         Application.Storage.deleteValue("wx_error");
+        Application.Storage.deleteValue("wx_error_code");
         Application.Storage.deleteValue("hourly_forecast");
         if (idx == 0) { // tomorrow rain range + heavy rain dry 8h
             cc["condition"] = 15; cc["owmConditionId"] = 502; cc["wet"] = 1;
@@ -79,6 +80,22 @@ seed = '''
             Application.Storage.deleteValue("rain_forecast");
             Application.Storage.setValue("tomorrow_weather",
                 [dayStart, 17, 10, 0, 0, 0]);
+        } else if (idx == 8) { // blank OWM key, no stored weather: E01 both lines
+            Application.Properties.setValue("weatherProvider", 1);
+            Application.Properties.setValue("owmApiKeyV2", "");
+            Application.Storage.deleteValue("current_conditions");
+            Application.Storage.deleteValue("tomorrow_weather");
+            Application.Storage.deleteValue("rain_forecast");
+            Application.Storage.setValue("wx_error_code", 1);
+            Application.Storage.setValue("wx_error", "ERR E01 NOKEY");
+            weatherStorage.invalidate();
+            lastUpdate = null;
+            lastSlowUpdate = null;
+            return;
+        } else if (idx == 9) { // valid today, tomorrow missing: E09 Line1
+            cc["condition"] = 2; cc["owmConditionId"] = 803; cc["wet"] = 0;
+            Application.Storage.setValue("rain_forecast", [0, now + 13 * 3600, 80]);
+            Application.Storage.deleteValue("tomorrow_weather");
         } else { // snow dry 5h, tomorrow overcast
             cc["condition"] = 16; cc["owmConditionId"] = 600; cc["wet"] = 1;
             Application.Storage.setValue("rain_forecast", [1, now + 5 * 3600, 0]);
@@ -98,7 +115,7 @@ s = s.replace(needle, seed + needle)
 hook = '        var unix_timestamp = nowMoment.value();\n'
 assert s.count(hook) == 1
 s = s.replace(hook, hook + '''        if (_gateStart == 0) { _gateStart = unix_timestamp; }
-        var _gateNow = ((unix_timestamp - _gateStart) / 7) % 8;
+        var _gateNow = ((unix_timestamp - _gateStart) / 7) % 10;
         if (_gateNow != _gateIdx) {
             _gateIdx = _gateNow;
             _gatePrinted = false;
@@ -125,8 +142,8 @@ mkdir -p out
   || { tail -20 ../build.log; fail build; }
 echo "scenario prg $(stat -c%s out/scen.prg)"
 timeout 110 xvfb-run -a -s "-screen 0 1280x1024x24" bash -c \
-  "'$SDK/bin/simulator' & sleep 8; timeout 75 '$SDK/bin/monkeydo' '$OUT/src/out/scen.prg' fr970 & \
-   sleep 16; for i in 0 1 2 3 4 5 6 7; do ffmpeg -y -loglevel error -f x11grab -video_size 1280x1024 -i \"\$DISPLAY\" -frames:v 1 \"$OUT/scenario-\$i.png\"; sleep 7; done; wait; echo done" \
+  "'$SDK/bin/simulator' & sleep 8; timeout 90 '$SDK/bin/monkeydo' '$OUT/src/out/scen.prg' fr970 & \
+   sleep 16; for i in 0 1 2 3 4 5 6 7 8 9; do ffmpeg -y -loglevel error -f x11grab -video_size 1280x1024 -i \"\$DISPLAY\" -frames:v 1 \"$OUT/scenario-\$i.png\"; sleep 7; done; wait; echo done" \
   > "$OUT/scenarios.log" 2>&1
 grep -E '^SCENARIO' "$OUT/scenarios.log" || fail "no scenario log"
 grep -qiE 'Out Of Memory|app crash' "$OUT/scenarios.log" && fail "crash/OOM"
@@ -140,10 +157,12 @@ expected = {
  1: ('TMRW CLEAR', 'CLEAR RAIN 120M'),
  2: ('TMRW RAIN 7AM', 'MIST RAIN 13H'),
  3: ('TMRW RAIN 5-9AM', 'HVY RAIN DRY 8H'),
- 4: ('', 'HVY RAIN DRY 8H'),
+ 4: ('ERR E09 TMRW', 'HVY RAIN DRY 8H'),
  5: ('TMRW OVERCAST', 'MOD RAIN DRY 34H'),
  6: ('TMRW CLEAR', 'CLEAR'),
  7: ('TMRW OVERCAST', 'LT SNOW DRY 5H'),
+ 8: ('ERR E01 NOKEY', 'ERR E01 NOKEY'),
+ 9: ('ERR E09 TMRW', 'BRKN CLD RAIN 13H'),
 }
 for i, exp in expected.items():
     assert got.get(i) == exp, (i, got.get(i), exp)

@@ -71,11 +71,11 @@
         </settingConfig>
     </setting>
 
-    <setting propertyKey="@Properties.colorOverride" title="@Strings.settings_custom_colors_read">
+    <setting propertyKey="@Properties.colorOverrideV2" title="@Strings.settings_custom_colors_read">
         <settingConfig type="alphaNumeric" maxLength="120" errorMessage="@Strings.settings_enter_13_values" />
     </setting>
 
-    <setting propertyKey="@Properties.colorOverride2" title="@Strings.settings_custom_colors2_read">
+    <setting propertyKey="@Properties.colorOverride2V2" title="@Strings.settings_custom_colors2_read">
         <settingConfig type="alphaNumeric" maxLength="120" errorMessage="@Strings.settings_enter_13_values" />
     </setting>
 
@@ -342,11 +342,11 @@
         </settingConfig>
     </setting>
 
-    <setting propertyKey="@Properties.owmApiKey" title="@Strings.settings_owm_api_key">
+    <setting propertyKey="@Properties.owmApiKeyV2" title="@Strings.settings_owm_api_key">
         <settingConfig type="alphaNumeric" maxLength="64" />
     </setting>
 
-    <setting propertyKey="@Properties.owmLocationOverride" title="@Strings.settings_owm_location_override">
+    <setting propertyKey="@Properties.owmLocationOverrideV2" title="@Strings.settings_owm_location_override">
         <settingConfig type="alphaNumeric" maxLength="32" />
     </setting>
 

@@ -47,15 +47,15 @@ python3 -c "import re; s=open('manifest.xml').read(); s=re.sub(r'\s*<iq:product 
 grep -E '^project\.|^fr970\.' monkey.jungle > monkey-fr970.jungle
 J -o out/beta.iq -f monkey-fr970.jungle -y "$KEY" -e -w -r >>../build.log 2>&1 \
   || { tail -20 ../build.log; fail "beta iq export"; }
-python3 - <<'PYEOF' || fail "owmApiKey settings schema"
+python3 - <<'PYEOF' || fail "owmApiKeyV2 settings schema"
 import json
 d=json.load(open('out/fixed-settings.json'))
-m=[x for x in d['settings'] if x.get('key')=='owmApiKey']
+m=[x for x in d['settings'] if x.get('key')=='owmApiKeyV2']
 assert len(m)==1, m
 x=m[0]
 assert x['valueType']=='string' and x['configType']=='alphaNumeric', x
 assert x['defaultValue']=='' and x['configRequired']==False, x
-print('owmApiKey schema ok: string alphaNumeric default blank')
+print('owmApiKeyV2 schema ok: string alphaNumeric default blank')
 import collections
 assert len(d['settings']) == 85, len(d['settings'])
 assert len({x['key'] for x in d['settings']}) == 85

@@ -281,6 +281,7 @@ class FetchPolicy {
 
     // Linear estimate from measured cnt=8 (4,120B) and cnt=24 (11,764B):
     // about 478B per slot plus about 298B envelope.
+    (:testonly)
     static function estimatedForecastBytes(cnt as Number) as Number {
         return 298 + 478 * cnt;
     }
@@ -376,10 +377,12 @@ class FetchPolicy {
     // 4120B works, 11764B fails, so pages are cnt4. Formula fits
     // measured points; weather fields can change actual bytes.
     static function oneCallPageCnt() as Number { return 4; }
+    (:testonly)
     static function oneCallPageCount(slots as Number) as Number {
         if (slots <= 0) { return 0; }
         return (slots + 3) / 4;
     }
+    (:testonly)
     static function estimatedOneCallBytes(cnt as Number) as Number {
         if (cnt == 3) { return 3287; }
         if (cnt == 4) { return 4231; }

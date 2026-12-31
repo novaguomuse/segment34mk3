@@ -31,6 +31,11 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
+### v1.0.15 pending
+- Compact weather error codes on Line1/Line2 instead of blank/UNKNOWN: E01 no key, E02 no location, E03 bad key, E04 current, E05 forecast, E06 parse, E07 no data, E08 stale, E09 tomorrow, E10 Garmin, E13 Open-Meteo, E15 bad location override. Top small fields show short code (E01) when missing; feels-like and sunset both read stored weather, so both blank when no stored weather. HTTP detail shown compactly; last error code/display stored.
+- Fresh property IDs for OWM key, location override, and custom colors bypass existing saved settings entries that may still hold rejected characters; re-enter key/location after install.
+- Gate: blank-key before/after valid-current simulator proof, all-code display/log test, error scenarios 8-9.
+
 ### v1.0.14
 - String settings save fix: explicit maxLength on all 11 alphaNumeric settings, baked custom-color defaults without `#` (parser accepts both forms), location override accepts space separator. One invalid alphaNumeric field can reject whole-form save, reverting OWM key/location.
 - Gate: compiled string defaults validated save-safe (maxLength covers default, no editor-rejected characters).

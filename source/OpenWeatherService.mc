@@ -117,7 +117,7 @@ class OpenWeatherService {
         }
         cc_data["observationLocationPosition"] = [_lat, _lon];
         cc_data["timestamp"] = now;
-        Application.Storage.deleteValue("wx_error");
+        WeatherError.clear();
         Application.Storage.setValue("current_conditions", cc_data);
         Application.Storage.setValue("wx_last_update", now);
         if (_forecastDue) { fetchForecast(); return; }
@@ -346,6 +346,7 @@ class OpenWeatherService {
 
     // First wet/dry transition from parsed One Call entries, or null.
     // Wet includes rain and snow condition ids, precip amount, pop>=50.
+    (:testonly)
     static function transitionFromEntries(entries as Array,
             horizonEnd as Number) as Array? {
         var startWet = null as Boolean?;
@@ -675,7 +676,7 @@ class OpenWeatherService {
             if (low != null) { cc["lowTemperature"] = low; }
             Application.Storage.setValue("current_conditions", cc);
         }
-        Application.Storage.deleteValue("wx_error");
+        WeatherError.clear();
         Application.Storage.setValue("owm_forecast_last_update", Time.now().value());
         scheduleNext(true);
     }
@@ -700,7 +701,7 @@ class OpenWeatherService {
     // once at cnt=8. Normal cycle is exactly 2 requests: current plus
     // this forecast. Fallback is a third request only after failure.
     hidden function fetchForecastWithCount(cnt as Number) as Void {
-        if (_apiKey.length() == 0) { return; }
+        if (_apiKey.length() == 0) { WeatherError.set(1, 0); scheduleNext(false); return; }
         _forecastCnt = cnt;
         Communications.makeWebRequest(
             "https://api.openweathermap.org/data/2.5/forecast",
@@ -717,7 +718,7 @@ class OpenWeatherService {
             fetchForecastWithCount(8);
             return;
         }
-        Application.Storage.setValue("wx_error", "OWM FCST " + responseCode.toString());
+        WeatherError.set(responseCode == 401 || responseCode == 403 ? 3 : (responseCode == 200 ? 6 : 5), responseCode);
         scheduleNext(false);
     }
 
@@ -756,17 +757,17 @@ class OpenWeatherService {
     function onCurrentResponse(responseCode as Number, data as Dictionary?) as Void {
         //System.println(["OWM onCurrentResponse", responseCode, data]);
         if (responseCode == 401 || responseCode == 403) {
-            Application.Storage.setValue("wx_error", "OWM: INVALID API KEY");
+            WeatherError.set(3, responseCode);
             if (_forecastDue) { fetchForecast(); } else { scheduleNext(false); }
             return;
         }
         if (responseCode != 200 || data == null) {
             // Keep cached data, surface the failure, still try forecast.
-            Application.Storage.setValue("wx_error", "OWM: CURRENT FAILED");
+            WeatherError.set(4, responseCode);
             if (_forecastDue) { fetchForecast(); } else { scheduleNext(false); }
             return;
         }
-        Application.Storage.deleteValue("wx_error");
+        WeatherError.clear();
 
         var now = Time.now().value();
         var cc_data = {} as Dictionary;
@@ -842,6 +843,11 @@ class OpenWeatherService {
 
         var dt = data.get("dt");
         if (dt != null) { cc_data["observationTime"] = dt as Number; }
+        if (cc_data.get("condition") == null) {
+            WeatherError.set(6, responseCode);
+            if (_forecastDue) { fetchForecast(); } else { scheduleNext(false); }
+            return;
+        }
         storeCurrent(cc_data);
     }
 
@@ -952,7 +958,7 @@ class OpenWeatherService {
             if (dailyLow  != null) { cc["lowTemperature"]  = dailyLow  as Number; }
             Application.Storage.setValue("current_conditions", cc);
         }
-        Application.Storage.deleteValue("wx_error");
+        WeatherError.clear();
         var now = Time.now().value();
         var tz = System.getClockTime().timeZoneOffset;
         var tomorrow = null as Array?;

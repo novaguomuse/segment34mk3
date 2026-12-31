@@ -281,8 +281,8 @@ class Segment34View extends WatchUi.WatchFace {
         propTheme = p.getValue("colorTheme") as Number;
         propNightTheme = p.getValue("nightColorTheme") as Number;
         propNightThemeActivation = p.getValue("nightThemeActivation") as Number;
-        propColorOverride = p.getValue("colorOverride") as String;
-        propColorOverride2 = p.getValue("colorOverride2") as String;
+        propColorOverride = p.getValue("colorOverrideV2") as String;
+        propColorOverride2 = p.getValue("colorOverride2V2") as String;
         propClockOutlineStyle = p.getValue("clockOutlineStyle") as Number;
         propClockGradientOverlay = p.getValue("clockGradientOverlay") as Number;
         propClockFont = p.getValue("clockFont") as Number;
@@ -1121,6 +1121,13 @@ class Segment34View extends WatchUi.WatchFace {
             ? "" : resolver.getValueByType(code, width);
     }
 
+    hidden function topValue(code as Number) as String {
+        var v = visibleValue(code, 5);
+        if (v.length() > 0 || code == -2) { return v; }
+        var c = Application.Storage.getValue("wx_error_code");
+        return c instanceof Number ? "E" + (c as Number).format("%02d") : "E07";
+    }
+
     hidden function visibleValueWithUnit(code as Number, width as Number) as String {
         return RefreshPolicy.isHidden(code, width)
             ? "" : resolver.getValueByTypeWithUnit(code, width);
@@ -1167,8 +1174,8 @@ class Segment34View extends WatchUi.WatchFace {
 
         var fieldWidths = _activeFieldWidths;
         if(propTopPartShows != 2) {
-            values[:dataTopLeft] = visibleValue(propSunriseFieldShows, 5);
-            values[:dataTopRight] = visibleValue(propSunsetFieldShows, 5);
+            values[:dataTopLeft] = topValue(propSunriseFieldShows);
+            values[:dataTopRight] = topValue(propSunsetFieldShows);
         }
         values[:dataAboveLine1] = visibleValueWithUnit(propWeatherLine1Shows, 10);
         values[:dataAboveLine2] = visibleValueWithUnit(propWeatherLine2Shows, 10);

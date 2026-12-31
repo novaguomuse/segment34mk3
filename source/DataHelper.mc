@@ -296,14 +296,6 @@ class DataHelper {
         return "";
     }
 
-    // Activity distance cache accessors
-    function getCachedRunDist7Days() as Number { return _cachedRunDist7Days; }
-    function getCachedBikeDist7Days() as Number { return _cachedBikeDist7Days; }
-    function getCachedSwimDist7Days() as Number { return _cachedSwimDist7Days; }
-    function getCachedRunDistMonth() as Number { return _cachedRunDistMonth; }
-    function getCachedRunDist28Days() as Number { return _cachedRunDist28Days; }
-    function getLastActivityDistUpdate() as Number { return _lastActivityDistUpdate; }
-    function setLastActivityDistUpdate(val as Number) as Void { _lastActivityDistUpdate = val; }
 
     // --- Complication data ---
 
@@ -509,6 +501,7 @@ class DataHelper {
     }
 
     // Parse "YYYY-MM-DD HH:MM" local time to epoch seconds, 0 if invalid.
+    (:testonly)
     static function parseNextEventStart(value as String, tzOffsetSec as Number) as Number {
         if (value.length() != 16) { return 0; }
         if (!value.substring(4, 5).equals("-") || !value.substring(7, 8).equals("-")

@@ -79,7 +79,7 @@ function testOwmTemperaturesAreRounded(logger as Test.Logger) as Boolean {
     // forecast-due, so onCurrentResponse would chain into a live
     // forecast web request from the unit test.
     svc.fetchWeather(0.0f, 0.0f, "", false, false, false);
-    svc.onCurrentResponse(200, { "main" => { "temp" => 21.9f } });
+    svc.onCurrentResponse(200, { "main" => { "temp" => 21.9f }, "weather" => [{ "id" => 800 }] });
     svc.onForecastResponse(200, { "list" => [
         { "main" => { "temp" => -0.6f, "temp_max" => 23.6f, "temp_min" => -0.6f } }
     ] });
@@ -122,7 +122,7 @@ function testOwmForecastFailureIsSurfaced(logger as Test.Logger) as Boolean {
     var err = Application.Storage.getValue("wx_error") as String?;
     Application.Storage.deleteValue("wx_error");
     Background.deleteTemporalEvent();
-    return err != null && err.equals("OWM FCST 500");
+    return err != null && err.equals("E05 FCST 500");
 }
 
 (:test)

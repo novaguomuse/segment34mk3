@@ -1,7 +1,9 @@
 import Toybox.Lang;
 import Toybox.Application;
+import Toybox.Background;
 import Toybox.System;
 import Toybox.Test;
+import Toybox.Time;
 
 // Seeded old/corrupt storage must never crash startup paths.
 (:test)
@@ -156,12 +158,12 @@ function testGateFetchTimeOfDayMatrix(logger as Test.Logger) as Boolean {
 // OWM API key property roundtrip: save, reload, signature sees length.
 (:test)
 function testGateOwmApiKeyPropertyRoundtrip(logger as Test.Logger) as Boolean {
-    var previous = Application.Properties.getValue("owmApiKey");
-    Application.Properties.setValue("owmApiKey", "0123456789abcdef0123456789abcdef");
-    var loaded = Application.Properties.getValue("owmApiKey");
+    var previous = Application.Properties.getValue("owmApiKeyV2");
+    Application.Properties.setValue("owmApiKeyV2", "0123456789abcdef0123456789abcdef");
+    var loaded = Application.Properties.getValue("owmApiKeyV2");
     var sig = Segment34App.weatherSettingsSignature(1,
         loaded instanceof String ? loaded as String : "", "", 79, 77, -2, -2, "", "");
-    Application.Properties.setValue("owmApiKey",
+    Application.Properties.setValue("owmApiKeyV2",
         previous instanceof String ? previous as String : "");
     return loaded instanceof String
         && (loaded as String).equals("0123456789abcdef0123456789abcdef")
@@ -170,11 +172,11 @@ function testGateOwmApiKeyPropertyRoundtrip(logger as Test.Logger) as Boolean {
 
 // All 85 properties (63 number, 11 string, 11 boolean) roundtrip:
 // set non-default, reload exact, restore previous. Settings-save proof
-// for every property type, not only owmApiKey.
+// for every property type, not only owmApiKeyV2.
 (:test)
 function testGateAllPropertiesRoundtrip(logger as Test.Logger) as Boolean {
     var numKeys = ["colorTheme", "nightColorTheme", "nightThemeActivation", "hourFormat", "timeSeparator", "tempUnit", "distanceUnit", "windUnit", "precipAmountUnit", "pressureUnit", "notificationCountShows", "secondsShows", "topPartShows", "sunriseFieldShows", "sunsetFieldShows", "histogramData", "histogramSize", "graphStyle", "clockOutlineStyle", "clockGradientOverlay", "clockFont", "fontSize", "updateFreq", "batteryVariant", "weatherLine1Shows", "weatherLine2Shows", "fieldLayout", "leftValueShows", "middleValueShows", "rightValueShows", "fourthValueShows", "bottomFieldShows", "bottomField2Shows", "bottomGraphStyle", "aodStyle", "aodFieldShows", "aodRightFieldShows", "dateFieldShows", "leftBarShows", "rightBarShows", "sideBarWidth", "aodAlignment", "dateAlignment", "bottomFieldAlignment", "bottomFieldLabelAlignment", "dateFormat", "smallFontVariant", "bottomFontVariant", "hemisphere", "tzOffset1", "tzOffset2", "tzHourFormat", "icon1", "icon2", "weekOffset", "pressToOpenTop", "pressToOpenMiddle", "pressToOpenBottomLeft", "pressToOpenBottomCenter", "pressToOpenBottomRight", "labelVisibility", "weatherProvider", "owmRefreshInterval"];
-    var strKeys = ["colorOverride", "colorOverride2", "weatherFormat1", "weatherFormat2", "nextEventTitle", "nextEventStart", "dateCustomFormat", "tzName1", "tzName2", "owmApiKey", "owmLocationOverride"];
+    var strKeys = ["colorOverrideV2", "colorOverride2V2", "weatherFormat1", "weatherFormat2", "nextEventTitle", "nextEventStart", "dateCustomFormat", "tzName1", "tzName2", "owmApiKeyV2", "owmLocationOverrideV2"];
     var boolKeys = ["zeropadHour", "showTempUnit", "showSeconds", "graphXAxisLabels", "graphYAxisLabels", "showClockBg", "showDataBg", "alwaysShowSeconds", "limitBarHeight", "stressDynamicColor", "uvIndexClearSky"];
     if (numKeys.size() + strKeys.size() + boolKeys.size() != 85) { return false; }
     for (var i = 0; i < numKeys.size(); i++) {
@@ -281,4 +283,110 @@ function testGateStringSettingsSaveSafe(logger as Test.Logger) as Boolean {
     return Segment34App.parseLocationOverride("") == null
         && Segment34App.parseLocationOverride("999,999") == null
         && Segment34App.parseLocationOverride("abc") == null;
+}
+
+// UNKNOWN root-cause proof: blank OWM key + no stored current weather
+// renders UNKNOWN; a successful One Call current response (the fetch a
+// valid key enables) stores condition 2 / OWM 803 and renders it.
+// Blank key itself writes no condition: delegate returns before fetch,
+// display defaults missing condition to index 53.
+(:test)
+function testGateBlankOwmKeyUnknownThenValidCurrent(logger as Test.Logger) as Boolean {
+    var prevProvider = Application.Properties.getValue("weatherProvider");
+    var prevKey = Application.Properties.getValue("owmApiKeyV2");
+    var keys = ["current_conditions", "hourly_forecast", "rain_forecast",
+        "tomorrow_weather", "wx_error", "wx_last_update",
+        "owm_forecast_last_update", "owm_tomorrow_last_update"];
+    for (var i = 0; i < keys.size(); i++) {
+        Application.Storage.deleteValue(keys[i]);
+    }
+    Application.Properties.setValue("weatherProvider", 1);
+    Application.Properties.setValue("owmApiKeyV2", "");
+    new Segment34ServiceDelegate().onTemporalEvent();
+    var blankStored = Application.Storage.getValue("current_conditions");
+    var blankWeather = new WeatherStorage().read();
+    var helper = new WeatherDisplayHelper();
+    helper.update(blankWeather, Application.Storage.getValue("wx_error") as String?, "F", true, 0, 0, false, 0);
+    var blankLine = helper.getSmartWeatherLine();
+    logger.debug("BLANK_KEY stored=" + (blankStored == null ? "null" : "set")
+        + " condition=" + (blankWeather.condition == null ? "null"
+            : blankWeather.condition.toString())
+        + " line=[" + blankLine + "]");
+
+    Application.Storage.setValue("rain_forecast",
+        [0, Time.now().value() + 13 * 3600, 80]);
+    Application.Properties.setValue("owmApiKeyV2",
+        "0123456789abcdef0123456789abcdef");
+    var svc = new OpenWeatherService();
+    svc.fetchWeather(37.66141f, -122.41904f,
+        "0123456789abcdef0123456789abcdef", false, false, false);
+    var now = Time.now().value();
+    var rec = {} as Dictionary;
+    rec["dt"] = now; rec["temp"] = 14.0f; rec["feels_like"] = 13.0f;
+    rec["humidity"] = 69; rec["uvi"] = 0.39f;
+    rec["wind_speed"] = 8.0f; rec["wind_deg"] = 240;
+    var w = {} as Dictionary; w["id"] = 803;
+    rec["weather"] = [w] as Array;
+    var data = {} as Dictionary; data["data"] = [rec] as Array;
+    svc.onOneCallCurrentResponse(200, data);
+    var validStored = Application.Storage.getValue("current_conditions")
+        as Dictionary?;
+    var validWeather = new WeatherStorage().read();
+    helper.update(validWeather, null, "F", true, 0, 0, false, 0);
+    var validLine = helper.getSmartWeatherLine();
+    logger.debug("VALID_KEY storedCondition="
+        + (validStored == null ? "null"
+            : validStored.get("condition").toString())
+        + " storedOwmId=" + (validStored == null ? "null"
+            : validStored.get("owmConditionId").toString())
+        + " line=[" + validLine + "]");
+
+    for (var i = 0; i < keys.size(); i++) {
+        Application.Storage.deleteValue(keys[i]);
+    }
+    Application.Properties.setValue("weatherProvider",
+        prevProvider instanceof Number ? prevProvider as Number : 1);
+    Application.Properties.setValue("owmApiKeyV2",
+        prevKey instanceof String ? prevKey as String : "");
+    Background.deleteTemporalEvent();
+    return blankStored == null && blankWeather.condition == null
+        && blankLine.equals("ERR E01 NOKEY")
+        && validStored != null
+        && validStored.get("condition") == 2
+        && validStored.get("owmConditionId") == 803
+        && validWeather.condition == 2
+        && validLine.equals("BRKN CLD RAIN 13H");
+}
+
+// Every compact error code fits Line2 (17) and Line1 (15 for ERR form
+// without debug detail); set logs code/detail/time/count, clear removes.
+(:test)
+function testGateWeatherErrorCodesAndDebugLog(logger as Test.Logger) as Boolean {
+    var prevProvider = Application.Properties.getValue("weatherProvider");
+    var prevKey = Application.Properties.getValue("owmApiKeyV2");
+        for (var code = 1; code <= 15; code++) {
+        var line = WeatherError.display(code, 401);
+        if (line.length() == 0 || line.length() > 17
+                || line.find("UNKNOWN") != null) { return false; }
+        logger.debug("WXCODE " + line);
+    }
+    WeatherError.set(3, 401);
+    var logged = Application.Storage.getValue("wx_error_code") == 3
+        && (Application.Storage.getValue("wx_error") as String)
+            .equals("E03 BADKEY 401");
+    var debugLine = WeatherError.display(4, 500);
+        WeatherError.clear();
+    Application.Properties.setValue("weatherProvider", 1);
+    Application.Properties.setValue("owmApiKeyV2", "");
+    Application.Storage.deleteValue("current_conditions");
+    var derived = WeatherError.display(1, 0);
+    var derivedTmrw = WeatherError.display(9, 0);
+    Application.Properties.setValue("weatherProvider",
+        prevProvider instanceof Number ? prevProvider as Number : 1);
+    Application.Properties.setValue("owmApiKeyV2",
+        prevKey instanceof String ? prevKey as String : "");
+    return logged && debugLine.equals("E04 CUR 500")
+        && Application.Storage.getValue("wx_error_code") == null
+        && derived.equals("ERR E01 NOKEY")
+        && derivedTmrw.equals("ERR E09 TMRW");
 }

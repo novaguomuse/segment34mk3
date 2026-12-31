@@ -82,8 +82,8 @@ class Segment34App extends Application.AppBase {
     hidden function currentWeatherSignature() as String {
         return weatherSettingsSignature(
             safeNumber(Application.Properties.getValue("weatherProvider"), 0),
-            safeString(Application.Properties.getValue("owmApiKey")),
-            safeString(Application.Properties.getValue("owmLocationOverride")),
+            safeString(Application.Properties.getValue("owmApiKeyV2")),
+            safeString(Application.Properties.getValue("owmLocationOverrideV2")),
             safeNumber(Application.Properties.getValue("weatherLine1Shows"), -2),
             safeNumber(Application.Properties.getValue("weatherLine2Shows"), -2),
             safeNumber(Application.Properties.getValue("dateFieldShows"), -2),
@@ -113,7 +113,8 @@ class Segment34App extends Application.AppBase {
     // refetch earliest. Stale cross-provider storage showed UNKNOWN/blank.
     static function clearProviderWeatherStorage() as Void {
         var keys = ["current_conditions", "hourly_forecast", "rain_forecast",
-            "tomorrow_weather", "wx_error", "wx_last_update",
+            "tomorrow_weather", "wx_error", "wx_error_code",
+            "wx_last_update",
             "owm_forecast_last_update", "owm_tomorrow_last_update"];
         for (var i = 0; i < keys.size(); i++) {
             Application.Storage.deleteValue(keys[i]);
@@ -139,7 +140,7 @@ class Segment34App extends Application.AppBase {
             Application.Storage.deleteValue("wx_last_update");
             Application.Storage.deleteValue("owm_forecast_last_update");
             Application.Storage.deleteValue("owm_tomorrow_last_update");
-            Application.Storage.deleteValue("wx_error");
+            WeatherError.clear();
             scheduleEarliestFetch();
         } else {
             // Visual/interval-only save: re-anchor schedule to last

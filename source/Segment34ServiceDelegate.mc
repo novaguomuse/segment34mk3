@@ -35,9 +35,9 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
         // OWM requires an API key; Open-Meteo does not.
         var apiKey = "" as String;
         if (weatherProvider == 1) {
-            var keyRaw = Application.Properties.getValue("owmApiKey");
+            var keyRaw = Application.Properties.getValue("owmApiKeyV2");
             apiKey = keyRaw instanceof String ? keyRaw as String : "";
-            if (apiKey.length() == 0) { Background.registerForTemporalEvent(new Time.Moment(Time.now().value() + 900)); return; }
+            if (apiKey.length() == 0) { WeatherError.set(1, 0); Background.registerForTemporalEvent(new Time.Moment(Time.now().value() + 900)); return; }
         }
 
         // Resolve location: shared between providers.
@@ -46,7 +46,7 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
         var lon = 0.0f;
         var hasLocation = false;
 
-        var locRaw = Application.Properties.getValue("owmLocationOverride");
+        var locRaw = Application.Properties.getValue("owmLocationOverrideV2");
         var locationOverride = locRaw instanceof String ? locRaw as String : "";
         var parsedLoc = Segment34App.parseLocationOverride(locationOverride);
         if (parsedLoc != null) {
@@ -56,9 +56,9 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
         }
 
         if (!hasLocation) {
-            if (!(Weather has :getCurrentConditions)) { Background.registerForTemporalEvent(new Time.Moment(Time.now().value() + 900)); return; }
+            if (!(Weather has :getCurrentConditions)) { WeatherError.set(2, 0); Background.registerForTemporalEvent(new Time.Moment(Time.now().value() + 900)); return; }
             var garminCc = Weather.getCurrentConditions();
-            if (garminCc == null || garminCc.observationLocationPosition == null) { Background.registerForTemporalEvent(new Time.Moment(Time.now().value() + 900)); return; }
+            if (garminCc == null || garminCc.observationLocationPosition == null) { WeatherError.set(2, 0); Background.registerForTemporalEvent(new Time.Moment(Time.now().value() + 900)); return; }
             var deg = garminCc.observationLocationPosition.toDegrees();
             lat = (deg[0] as Decimal).toFloat();
             lon = (deg[1] as Decimal).toFloat();

@@ -14,6 +14,7 @@ class RefreshPolicy {
 
     // Body Battery, recovery, and stress refresh once per minute.
     // Heart rate (9) intentionally remains on the normal 5-second cycle.
+    (:testonly)
     static function isMinuteMetric(code as Number) as Boolean {
         return code == 5 || code == 12 || code == 13;
     }

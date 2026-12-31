@@ -41,15 +41,11 @@ class OpenMeteoService {
     }
 
     function onResponse(responseCode as Number, data as Dictionary?) as Void {
-        if (responseCode >= 400 && responseCode < 500) {
-            Application.Storage.setValue("wx_error", "OM: ERROR " + responseCode.toString());
-            return;
-        }
         if (responseCode != 200 || data == null) {
-            // Network or server error — keep cached data, leave wx_error untouched.
+            WeatherError.set(13, responseCode);
             return;
         }
-        Application.Storage.deleteValue("wx_error");
+        WeatherError.clear();
 
         var now = Time.now().value();
         var cc_data = {} as Dictionary;

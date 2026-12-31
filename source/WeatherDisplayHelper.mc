@@ -301,6 +301,15 @@ class WeatherDisplayHelper {
     // full condition, plus next precipitation transition within 48h.
     // No transition: condition only, second variable blank.
     // Dynamic mapping: short condition name when transition present.
+    hidden function rootError() as String {
+        if (_wxError != null) { return _wxError as String; }
+        var c = Application.Storage.getValue("wx_error_code");
+        if (c instanceof Number) { return WeatherError.display(c as Number, 0); }
+        return WeatherError.display(
+            Application.Storage.getValue("current_conditions") == null
+                ? 7 : 8, 0);
+    }
+
     function getSmartWeatherLine() as String {
         if (_cachedSmartWeatherStr != null) { return _cachedSmartWeatherStr as String; }
         var owmId = (_w != null) ? (_w as StoredWeather).owmConditionId : null;
@@ -321,8 +330,9 @@ class WeatherDisplayHelper {
         var line = formatSmartWeatherLineWet(owmId, condIdx, _rain,
             Time.now().value(), wet);
         // Cached usable line beats transient error override.
-        if (_wxError != null && line.equals("UNKNOWN")) {
-            _cachedSmartWeatherStr = (_wxError as String);
+        // No usable condition: compact root-cause code, never UNKNOWN.
+        if (line.equals("UNKNOWN")) {
+            _cachedSmartWeatherStr = rootError();
         } else {
             _cachedSmartWeatherStr = line;
         }
@@ -461,8 +471,14 @@ class WeatherDisplayHelper {
         var stored = Application.Storage.getValue("tomorrow_weather") as Array?;
         var tzOffset = System.getClockTime().timeZoneOffset;
         var window = RainForecast.tomorrowWindow(Time.now().value(), tzOffset);
-        _cachedTomorrowWeatherStr = formatTomorrowWeatherLine(
+        var line = formatTomorrowWeatherLine(
             stored, window[0] as Number, tzOffset);
+        if (line.length() == 0) {
+            var root = rootError();
+            line = (root.find("E07") != null || root.find("E08") != null)
+                ? WeatherError.display(9, 0) : root;
+        }
+        _cachedTomorrowWeatherStr = line;
         return _cachedTomorrowWeatherStr as String;
     }
 
