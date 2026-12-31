@@ -31,6 +31,9 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
+### v1.0.20 pending
+- Forecast -403 hardening: E05 FCST -403 is Garmin NETWORK_RESPONSE_OUT_OF_MEMORY converting the forecast response in the background, not HTTP 403. Free fallback capped at proven cnt=8, retained One Call entries freed before fallback, and -403/-402 retries halve payload 8 -> 4 -> 2 before surfacing E05.
+
 ### v1.0.19
 - Fix One Call hourly pagination: live next URLs use http://, parser required https:// and aborted after page 1, leaving Line1 E09 and Line2 without dry suffix. Accept both schemes for hourly and 15-minute segments.
 - Free fallback numeric casts accept integer or float JSON numbers; current success no longer masks forecast E05/E06.

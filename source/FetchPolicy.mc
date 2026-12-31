@@ -292,6 +292,20 @@ class FetchPolicy {
         return cnt > 8 && !alreadyRetried;
     }
 
+    // Next free-fallback cnt after a failure, 0 = give up.
+    // -403 NETWORK_RESPONSE_OUT_OF_MEMORY / -402 response too large
+    // (Garmin Communications error codes, not HTTP): halve the
+    // payload 8 -> 4 -> 2 instead of repeating a size the background
+    // process already failed to convert. Other failures keep the
+    // single dynamic -> cnt=8 fallback.
+    static function nextFreeFallbackCnt(cnt as Number,
+            responseCode as Number, alreadyRetried as Boolean) as Number {
+        if (responseCode == -403 || responseCode == -402) {
+            return cnt > 2 ? cnt / 2 : 0;
+        }
+        return shouldFallbackToEight(cnt, alreadyRetried) ? 8 : 0;
+    }
+
 
     // [delaySec, retryUsedNext]. First failure: one retry in 300s.
     // Retry failure: normal effective interval, state reset so next

@@ -35,6 +35,15 @@ class OpenWeatherService {
 
     function initialize() {}
 
+    // Simulator foreground cannot call Communications.makeWebRequest
+    // (Permission Required), so tests seed exhausted fallback state.
+    (:testonly)
+    function seedForecastFailureForTest(cnt as Number, apiKey as String) as Void {
+        _forecastCnt = cnt;
+        _apiKey = apiKey;
+        _fallbackTried = true;
+    }
+
     // Chain the forecast request from the current-conditions callback.
     // Firing both in parallel leaves forecast failure silent and can lose
     // the forecast callback when the background process ends first.
@@ -700,21 +709,22 @@ class OpenWeatherService {
         Application.Storage.setValue("owm_full_forecast_attempt",
             Time.now().value());
         _fallbackTried = false;
-        var cnt = 8;
-        var schedule = FetchPolicy.currentSchedule();
-        if (schedule != null) {
-            cnt = FetchPolicy.forecastSlotCount(Time.now().value(),
-                System.getClockTime().timeZoneOffset,
-                schedule[0] as Number, schedule[1] as Number);
-        }
-        fetchForecastWithCount(cnt);
+        // Free retained One Call dictionaries before the fallback
+        // response conversion: Dec 31 device E05 FCST -403 is
+        // NETWORK_RESPONSE_OUT_OF_MEMORY in the background process,
+        // where retained entries shrink conversion headroom.
+        _oneCallEntries = [] as Array;
+        _refineEntries = [] as Array;
+        _hourlyRainResult = null;
+        // Cap at proven cnt=8 (~4.1KB). Dynamic 11-14 slots
+        // (~5.6-7.0KB) is the payload class that returned -403;
+        // tomorrow coverage in fallback is partial by design.
+        fetchForecastWithCount(8);
     }
 
-    // Dynamic cnt covers now through tomorrow sleep start, typically
-    // 11-14 slots (estimated 5.6-7.0KB). 24 entries (~11.8KB) failed on
-    // device; 8 entries (~4.1KB) is proven. On dynamic failure, retry
-    // once at cnt=8. Normal cycle is exactly 2 requests: current plus
-    // this forecast. Fallback is a third request only after failure.
+    // Free fallback only, cnt capped at proven 8 (~4.1KB). On
+    // -403/-402 (response conversion memory/size), retry halved
+    // 8 -> 4 -> 2; other failures surface E05/E06/E03.
     hidden function fetchForecastWithCount(cnt as Number) as Void {
         if (_apiKey.length() == 0) { WeatherError.set(1, 0); scheduleNext(false); return; }
         _forecastCnt = cnt;
@@ -728,9 +738,11 @@ class OpenWeatherService {
     }
 
     hidden function forecastFailed(responseCode as Number) as Void {
-        if (FetchPolicy.shouldFallbackToEight(_forecastCnt, _fallbackTried)) {
+        var nextCnt = FetchPolicy.nextFreeFallbackCnt(
+            _forecastCnt, responseCode, _fallbackTried);
+        if (nextCnt > 0) {
             _fallbackTried = true;
-            fetchForecastWithCount(8);
+            fetchForecastWithCount(nextCnt);
             return;
         }
         WeatherError.set(responseCode == 401 || responseCode == 403 ? 3 : (responseCode == 200 ? 6 : 5), responseCode);

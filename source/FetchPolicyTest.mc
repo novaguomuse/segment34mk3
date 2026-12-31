@@ -85,7 +85,14 @@ function testForecastFallbackDecision(logger as Test.Logger) as Boolean {
     return FetchPolicy.shouldFallbackToEight(14, false)
         && !FetchPolicy.shouldFallbackToEight(14, true)
         && !FetchPolicy.shouldFallbackToEight(8, false)
-        && !FetchPolicy.shouldFallbackToEight(7, false);
+        && !FetchPolicy.shouldFallbackToEight(7, false)
+        // -403/-402 halve payload 8 -> 4 -> 2 -> give up.
+        && FetchPolicy.nextFreeFallbackCnt(8, -403, false) == 4
+        && FetchPolicy.nextFreeFallbackCnt(4, -403, true) == 2
+        && FetchPolicy.nextFreeFallbackCnt(2, -403, true) == 0
+        && FetchPolicy.nextFreeFallbackCnt(8, -402, false) == 4
+        && FetchPolicy.nextFreeFallbackCnt(14, 500, false) == 8
+        && FetchPolicy.nextFreeFallbackCnt(8, 500, false) == 0;
 }
 
 (:test)

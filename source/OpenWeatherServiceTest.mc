@@ -128,6 +128,30 @@ function testOwmForecastFailureIsSurfaced(logger as Test.Logger) as Boolean {
     return err != null && err.equals("E05 FCST 500");
 }
 
+// Dec 31, 2026 10:08 PST device: Line1 E05 FCST -403, Line2 long
+// MODERATE RAIN (pre-v1.0.19 display). -403 is Garmin
+// NETWORK_RESPONSE_OUT_OF_MEMORY processing the forecast response,
+// not HTTP 403. It is stored only after free-fallback exhaustion;
+// v1.0.19 Line2 must abbreviate and carry the error suffix.
+(:test)
+function testOwmForecastMinus403IsSurfaced(logger as Test.Logger) as Boolean {
+    Application.Storage.deleteValue("wx_error");
+    Application.Storage.deleteValue("wx_error_code");
+    var svc = new OpenWeatherService();
+    svc.seedForecastFailureForTest(2, "KEY");
+    svc.onForecastResponse(-403, null); // cnt 2 exhausted, surface
+    var err = Application.Storage.getValue("wx_error") as String?;
+    var line2 = WeatherDisplayHelper.formatSmartWeatherLineWet(
+        501, 3, null, 1798740480, 1, 5);
+    logger.debug("MINUS403 err=[" + (err == null ? "null" : err)
+        + "] line2=[" + line2 + "]");
+    Application.Storage.deleteValue("wx_error");
+    Application.Storage.deleteValue("wx_error_code");
+    Background.deleteTemporalEvent();
+    return err != null && err.equals("E05 FCST -403")
+        && line2.equals("MOD RAIN E05");
+}
+
 (:test)
 function testOneCallPageFixture(logger as Test.Logger) as Boolean {
     var start = 1798617600;
