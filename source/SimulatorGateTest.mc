@@ -141,6 +141,10 @@ function testGateTodayMatrixPermutations(logger as Test.Logger) as Boolean {
             var line = WeatherDisplayHelper.formatSmartWeatherLine(
                 ids[i], 53, shapes[j] as Array?, now);
             if (line.length() == 0 || line.length() > 17) { return false; }
+            if (line.find("MODERATE") != null
+                    || line.find("OVERCAST CLOUDS") != null
+                    || line.find("THUNDERSTORMS") != null) { return false; }
+            if (j == 0 && line.find(" E05") == null) { return false; }
             if (j == 2 && wet && line.find("DRY") == null) { return false; }
             if (j == 1 && !wet && line.find("RAIN") == null) { return false; }
             if (j == 3 && wet && line.find("DRY 8H") == null) { return false; }

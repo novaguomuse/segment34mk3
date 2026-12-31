@@ -298,9 +298,10 @@ class WeatherDisplayHelper {
     }
 
     // Smart weather line (field type 77), Line 2 budget 17 chars:
-    // full condition, plus next precipitation transition within 48h.
-    // No transition: condition only, second variable blank.
-    // Dynamic mapping: short condition name when transition present.
+    // abbreviated condition always (never long name), plus next
+    // precipitation transition within 48h. Missing transition second
+    // part is compact error code (stored root, else E05 forecast);
+    // legit no-transition forecast kind 2/3 is condition only.
     hidden function rootError() as String {
         if (_wxError != null) { return _wxError as String; }
         var c = Application.Storage.getValue("wx_error_code");
@@ -327,11 +328,13 @@ class WeatherDisplayHelper {
             else if (isWetConditionIndex(condIdx)) { wet = 1; }
             else if (condIdx != 53) { wet = 0; }
         }
+        var errCode = Application.Storage.getValue("wx_error_code");
         var line = formatSmartWeatherLineWet(owmId, condIdx, _rain,
-            Time.now().value(), wet);
+            Time.now().value(), wet,
+            errCode instanceof Number ? errCode as Number : 0);
         // Cached usable line beats transient error override.
         // No usable condition: compact root-cause code, never UNKNOWN.
-        if (line.equals("UNKNOWN")) {
+        if (line.find("UNKNOWN") == 0) {
             _cachedSmartWeatherStr = rootError();
         } else {
             _cachedSmartWeatherStr = line;
@@ -351,13 +354,14 @@ class WeatherDisplayHelper {
             wet = ((owmId as Number) >= 200 && (owmId as Number) < 700) ? 1 : 0;
         } else if (isWetConditionIndex(condIdx)) { wet = 1; }
         else if (condIdx != 53) { wet = 0; }
-        return formatSmartWeatherLineWet(owmId, condIdx, rain, now, wet);
+        return formatSmartWeatherLineWet(owmId, condIdx, rain, now, wet, 0);
     }
 
     static function formatSmartWeatherLineWet(
         owmId as Number?, condIdx as Number, rain as Array?, now as Number,
-        currentWet as Number) as String {
+        currentWet as Number, errorCode as Number) as String {
         var suffix = "";
+        var legitNoTransition = false;
         if (rain != null && rain.size() >= 3) {
             // Choose first future transition matching current state:
             // wet condition needs dry kind1, dry condition rain kind0.
@@ -374,6 +378,15 @@ class WeatherDisplayHelper {
                         && (kind < 0 || d < diff)) {
                     kind = k; diff = d;
                 }
+                // Forecast succeeded, no flip in coverage (kind 2 dry /
+                // 3 wet) or matching flip beyond 48h display horizon:
+                // not an error, unless stored root error overrides.
+                if (d > 0 && ((k == 2 && currentWet != 1)
+                        || (k == 3 && currentWet != 0)
+                        || ((k == 0 || k == 1) && d > 48 * 3600
+                            && (wantKind < 0 || k == wantKind)))) {
+                    legitNoTransition = true;
+                }
             }
             if (kind >= 0 && diff <= 48 * 3600) {
                 var dur = "";
@@ -387,7 +400,12 @@ class WeatherDisplayHelper {
                 suffix = ((kind == 1) ? " DRY " : " RAIN ") + dur;
             }
         }
-        var name = conditionName(owmId, condIdx, suffix.length() > 0);
+        if (suffix.length() == 0
+                && (errorCode != 0 || !legitNoTransition)) {
+            var code = (errorCode >= 1 && errorCode <= 15) ? errorCode : 5;
+            suffix = " E" + code.format("%02d");
+        }
+        var name = conditionName(owmId, condIdx, true);
         if (name.length() + suffix.length() > 17) {
             name = capShortName(name);
         }
@@ -409,20 +427,20 @@ class WeatherDisplayHelper {
         return name;
     }
 
-    // Dynamic condition names. Long form alone, short form with suffix.
+    // Dynamic condition names: abbreviated always, never long form.
     // OWM id preferred (moderate/overcast detail), Garmin index fallback.
     static function conditionName(owmId as Number?, condIdx as Number, shortForm as Boolean) as String {
         if (owmId != null) {
             var id = owmId as Number;
-            if (id >= 200 && id < 300) { return shortForm ? "THUNDER" : "THUNDERSTORMS"; }
-            if (id >= 300 && id < 400) { return shortForm ? "DRIZZLE" : "LIGHT DRIZZLE"; }
-            if (id == 500) { return shortForm ? "LT RAIN" : "LIGHT RAIN"; }
-            if (id == 501) { return shortForm ? "MOD RAIN" : "MODERATE RAIN"; }
-            if (id >= 502 && id <= 504) { return shortForm ? "HVY RAIN" : "HEAVY RAIN"; }
-            if (id == 511) { return shortForm ? "FRZ RAIN" : "FREEZING RAIN"; }
+            if (id >= 200 && id < 300) { return "THUNDER"; }
+            if (id >= 300 && id < 400) { return "DRIZZLE"; }
+            if (id == 500) { return "LT RAIN"; }
+            if (id == 501) { return "MOD RAIN"; }
+            if (id >= 502 && id <= 504) { return "HVY RAIN"; }
+            if (id == 511) { return "FRZ RAIN"; }
             if (id >= 520 && id < 600) { return "SHOWERS"; }
-            if (id == 600 || id == 620) { return shortForm ? "LT SNOW" : "LIGHT SNOW"; }
-            if (id == 602 || id == 622) { return shortForm ? "HVY SNOW" : "HEAVY SNOW"; }
+            if (id == 600 || id == 620) { return "LT SNOW"; }
+            if (id == 602 || id == 622) { return "HVY SNOW"; }
             if (id >= 600 && id < 700) { return "SNOW"; }
             if (id == 701) { return "MIST"; }
             if (id == 711) { return "SMOKE"; }
@@ -430,28 +448,28 @@ class WeatherDisplayHelper {
             if (id == 741) { return "FOG"; }
             if (id >= 700 && id < 800) { return "FOG"; }
             if (id == 800) { return "CLEAR"; }
-            if (id == 801) { return shortForm ? "FEW CLDS" : "FEW CLOUDS"; }
-            if (id == 802) { return shortForm ? "SCAT CLD" : "SCATTERED CLOUDS"; }
-            if (id == 803) { return shortForm ? "BRKN CLD" : "BROKEN CLOUDS"; }
-            if (id == 804) { return shortForm ? "OVERCAST" : "OVERCAST CLOUDS"; }
+            if (id == 801) { return "FEW CLDS"; }
+            if (id == 802) { return "SCAT CLD"; }
+            if (id == 803) { return "BRKN CLD"; }
+            if (id == 804) { return "OVERCAST"; }
         }
         if (condIdx >= 24) {
             // Rare indices: compact mapping, no big arrays (OOM guard).
             if (condIdx <= 27) { return "SHOWERS"; }
-            if (condIdx == 28) { return shortForm ? "CH THUNDER" : "CHANCE THUNDER"; }
+            if (condIdx == 28) { return "CH THUNDER"; }
             if (condIdx == 29) { return "MIST"; }
             if (condIdx == 31) { return "DRIZZLE"; }
             if (condIdx == 34) { return "ICE"; }
             if (condIdx == 39) { return "HAZE"; }
             if (condIdx == 48) { return "FLURRIES"; }
-            if (condIdx == 49) { return shortForm ? "FRZ RAIN" : "FREEZING RAIN"; }
+            if (condIdx == 49) { return "FRZ RAIN"; }
             if (condIdx == 50) { return "SLEET"; }
             if (condIdx == 51) { return "ICE SNOW"; }
-            if (condIdx == 52) { return shortForm ? "THIN CLDS" : "THIN CLOUDS"; }
+            if (condIdx == 52) { return "THIN CLDS"; }
             return "UNKNOWN";
         }
         if (condIdx < 0) { return "UNKNOWN"; }
-        var packed = shortForm ? "CLEAR|PTLY CLDY|MSTLY CLDY|RAIN|SNOW|WINDY|THUNDER|WINTRY|FOG|HAZY|HAIL|SHOWERS|THUNDER|UNKNOWN|LT RAIN|HVY RAIN|LT SNOW|HVY SNOW|RAIN SNOW|RAIN SNOW|OVERCAST|RAIN SNOW|PTLY CLEAR|MSTLY CLEAR" : "CLEAR|PARTLY CLOUDY|MOSTLY CLOUDY|RAIN|SNOW|WINDY|THUNDERSTORMS|WINTRY MIX|FOG|HAZY|HAIL|SHOWERS|THUNDERSTORMS|UNKNOWN|LIGHT RAIN|HEAVY RAIN|LIGHT SNOW|HEAVY SNOW|RAIN SNOW|RAIN SNOW|OVERCAST CLOUDS|RAIN SNOW|PARTLY CLEAR|MOSTLY CLEAR";
+        var packed = "CLEAR|PTLY CLDY|MSTLY CLDY|RAIN|SNOW|WINDY|THUNDER|WINTRY|FOG|HAZY|HAIL|SHOWERS|THUNDER|UNKNOWN|LT RAIN|HVY RAIN|LT SNOW|HVY SNOW|RAIN SNOW|RAIN SNOW|OVERCAST|RAIN SNOW|PTLY CLEAR|MSTLY CLEAR";
         var start = 0;
         var seen = 0;
         for (var i = 0; i < packed.length(); i++) {

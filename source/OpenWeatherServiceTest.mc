@@ -465,7 +465,7 @@ function testDec31HttpNextTomorrowAndDrySuffix(logger as Test.Logger) as Boolean
     var line1 = tomorrow == null ? "" : WeatherDisplayHelper.formatTomorrowWeatherLine(
         tomorrow, tomorrow[0] as Number, -28800);
     logger.debug("DEC31 before=[" + before + "] L1=[" + line1 + "] L2=[" + line2 + "]");
-    return before.equals("MODERATE RAIN")
+    return before.equals("MOD RAIN E05")
         && tr != null && tr[0] == 1 && tr[1] == start + 4 * 3600
         && line2.equals("MOD RAIN DRY 4H")
         && tomorrow != null && line1.equals("TMRW RAIN 11AM");

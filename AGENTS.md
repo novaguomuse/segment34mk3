@@ -146,6 +146,7 @@ Line2 first-part condition always comes from the One Call current endpoint when 
  Free current/3-hour endpoints are fallback only on One Call failure, unavailable, or code cap.
 
 - Line2 suffix invariant: store transition sequence, not only first transition; suffix must survive first transition passing and match current wet/dry state.
+- Line2 name invariant (Dec 31, 2026): abbreviated condition always, never long name (MOD RAIN, not MODERATE RAIN). Missing transition second part is compact error code from stored root error, else E05; legit no-transition forecast (kind 2/3 future coverage) stays condition only unless stored error exists.
 
 ### Mandatory simulator gate (Dec 30, 2026, v1.0.11 OOM crash)
 No beta candidate is ready or uploadable until `tools/simulator_gate.sh`

@@ -142,7 +142,7 @@ function testSmartWeatherDynamicMapping(logger as Test.Logger) as Boolean {
     var noTrans = WeatherDisplayHelper.formatSmartWeatherLine(800, 0, [2, now + 3 * 86400, 0], now);
     return mod.equals("MOD RAIN DRY 10H")
         && clear.equals("CLEAR RAIN 120M")
-        && overcast.equals("OVERCAST CLOUDS")
+        && overcast.equals("OVERCAST E05")
         && noTrans.equals("CLEAR");
 }
 
@@ -193,7 +193,8 @@ function testSmartWeatherAllDynamicNamesFit17(logger as Test.Logger) as Boolean 
         if (alone.length() > 17 || withDry.length() > 17 || withRain.length() > 17) { return false; }
         if (alone.length() == 0) { return false; }
     }
-    return WeatherDisplayHelper.conditionName(804, 20, false).equals("OVERCAST CLOUDS")
+    return WeatherDisplayHelper.conditionName(804, 20, false).equals("OVERCAST")
+        && WeatherDisplayHelper.conditionName(501, 3, false).equals("MOD RAIN")
         && WeatherDisplayHelper.conditionName(804, 20, true).equals("OVERCAST")
         && WeatherDisplayHelper.conditionName(200, 6, true).equals("THUNDER")
         && WeatherDisplayHelper.conditionName(300, 14, true).equals("DRIZZLE");
@@ -212,8 +213,8 @@ function testSmartWeatherTransitionBoundaries(logger as Test.Logger) as Boolean 
         && at24.equals("CLEAR RAIN 24H")
         && past24.equals("CLEAR RAIN 25H")
         && past40.equals("CLEAR RAIN 41H")
-        && past.equals("CLEAR")
-        && fallback.equals("OVERCAST CLOUDS");
+        && past.equals("CLEAR E05")
+        && fallback.equals("OVERCAST E05");
 }
 
 (:test)
@@ -294,7 +295,7 @@ function testLineBlankQaMatrix(logger as Test.Logger) as Boolean {
     var past48 = WeatherDisplayHelper.formatSmartWeatherLine(
         800, 0, [0, now + 48 * 3600 + 1, 80], now);
     var mistWet = WeatherDisplayHelper.formatSmartWeatherLineWet(
-        701, 8, [1, now + 3 * 3600, 0], now, 1);
+        701, 8, [1, now + 3 * 3600, 0], now, 1, 0);
     var garminWet = WeatherDisplayHelper.formatSmartWeatherLine(
         null, 49, [1, now + 3 * 3600, 0], now);
     var corrupt = WeatherDisplayHelper.formatSmartWeatherLine(
@@ -316,4 +317,37 @@ function testLineBlankQaMatrix(logger as Test.Logger) as Boolean {
         && shortBlank.equals("")
         && sleet.equals("TMRW SLEET")
         && badStart.equals("TMRW CLEAR");
+}
+
+// Christopher rule Dec 31, 2026: Line2 never long condition name.
+// Missing transition second part is compact error code; legit
+// no-transition forecast (kind 2 dry / 3 wet, future coverage) is not
+// an error unless a stored root error exists.
+(:test)
+function testSmartWeatherMissingTransitionErrorSuffix(logger as Test.Logger) as Boolean {
+    var now = 1000000;
+    var stored = WeatherDisplayHelper.formatSmartWeatherLineWet(
+        501, 3, null, now, 1, 9);
+    var missing = WeatherDisplayHelper.formatSmartWeatherLine(
+        501, 3, null, now);
+    var legitWet = WeatherDisplayHelper.formatSmartWeatherLineWet(
+        501, 3, [3, now + 40 * 3600, 0], now, 1, 0);
+    var legitWetErr = WeatherDisplayHelper.formatSmartWeatherLineWet(
+        501, 3, [3, now + 40 * 3600, 0], now, 1, 9);
+    var legitDry = WeatherDisplayHelper.formatSmartWeatherLine(
+        800, 0, [2, now + 40 * 3600, 0], now);
+    var wrongKind = WeatherDisplayHelper.formatSmartWeatherLine(
+        501, 3, [0, now + 5 * 3600, 80], now);
+    var corrupt = WeatherDisplayHelper.formatSmartWeatherLine(
+        501, 3, ["bad", null, 0], now);
+    logger.debug("LINE2ERR stored=[" + stored + "] missing=[" + missing
+        + "] legitWet=[" + legitWet + "] legitDry=[" + legitDry + "]");
+    return stored.equals("MOD RAIN E09")
+        && missing.equals("MOD RAIN E05")
+        && legitWet.equals("MOD RAIN")
+        && legitWetErr.equals("MOD RAIN E09")
+        && legitDry.equals("CLEAR")
+        && wrongKind.equals("MOD RAIN E05")
+        && corrupt.equals("MOD RAIN E05")
+        && stored.length() <= 17;
 }
