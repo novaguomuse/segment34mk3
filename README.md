@@ -31,7 +31,7 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
-### v1.0.20 pending
+### v1.0.20
 - Forecast -403 hardening: E05 FCST -403 is Garmin NETWORK_RESPONSE_OUT_OF_MEMORY converting the forecast response in the background, not HTTP 403. Free fallback capped at proven cnt=8, retained One Call entries freed before fallback, and -403/-402 retries halve payload 8 -> 4 -> 2 before surfacing E05.
 
 ### v1.0.19
