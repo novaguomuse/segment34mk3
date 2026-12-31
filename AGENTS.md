@@ -166,3 +166,13 @@ evidence is a gate-only probe build printing GATE_MEM used/total/free
 every onUpdate for 25s: at least 10 samples, peak headroom at least
 8192 bytes, plus a non-trivial screenshot. Simulator libraries live in
 ~/workspace/ciq-local/simlibs (not /tmp, which is wiped).
+
+Settings-save simulation: simulator `Properties.setValue` bypasses the
+phone settings editor, whole-form validation, sync, and the .SET file.
+The gate therefore also runs `tools/settings_save_sim.py` (editor +
+sync + SET failure model against the compiled settings schema:
+whole-form poison, blank readback, sync failure, partial sync,
+corrupted SET types, invalid values, save/reopen readback) and the
+`testGateSettingsChangeMatrix` / `testGateSettingsSaveFailureOutcomes`
+unit tests. The model is not proof of Garmin editor behavior; device
+evidence (v1.0.15 E01, key blank after save) remains the authority.

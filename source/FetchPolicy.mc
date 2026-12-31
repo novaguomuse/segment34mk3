@@ -391,8 +391,8 @@ class FetchPolicy {
         return 455 + 944 * cnt;
     }
 
-    // Legacy hourly floor, retained for tests/callers that need a
-    // plain floor. Adaptive cadence lives in forecastPlan above.
+    // Legacy hourly floor, test-only. Adaptive cadence: forecastPlan.
+    (:testonly)
     static function forecastInterval(configured as Number,
             effective as Number) as Number {
         var interval = 3600;
@@ -411,7 +411,10 @@ class FetchPolicy {
     }
 
     static function configuredInterval() as Number {
-        return Application.Properties.getValue("owmRefreshInterval") as Number;
+        // Corrupted SET (wrong type / non-positive) must not crash
+        // the background delegate: fall back to 15 minutes.
+        var v = Application.Properties.getValue("owmRefreshInterval");
+        return v instanceof Number && v > 0 ? v : 900;
     }
 
     static function currentInterval() as Number {

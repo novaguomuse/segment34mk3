@@ -31,6 +31,10 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
+### v1.0.16 (pending)
+- Settings-save error simulation in the mandatory gate: editor/sync/SET model against the compiled schema (whole-form poison, blank readback, sync failure, partial sync, corrupted SET types, invalid values, save/reopen), plus settings-change matrix and save-failure outcome unit tests. Simulator property writes bypass the phone editor, so this layer was previously untested.
+- Blank OWM key surfaces E01 immediately on settings save; corrupted refresh-interval type/value falls back to 15 minutes instead of crashing the background delegate.
+
 ### v1.0.15
 - Compact weather error codes on Line1/Line2 instead of blank/UNKNOWN: E01 no key, E02 no location, E03 bad key, E04 current, E05 forecast, E06 parse, E07 no data, E08 stale, E09 tomorrow, E10 Garmin, E13 Open-Meteo, E15 bad location override. Top small fields show short code (E01) when missing; feels-like and sunset both read stored weather, so both blank when no stored weather. HTTP detail shown compactly; last error code/display stored.
 - Fresh property IDs for OWM key, location override, and custom colors bypass existing saved settings entries that may still hold rejected characters; re-enter key/location after install.

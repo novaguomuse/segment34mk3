@@ -390,3 +390,239 @@ function testGateWeatherErrorCodesAndDebugLog(logger as Test.Logger) as Boolean 
         && derived.equals("ERR E01 NOKEY")
         && derivedTmrw.equals("ERR E09 TMRW");
 }
+
+// Settings-change scenarios: provider, key, location, lines, colors,
+// formats, interval, visual-only. Each change is applied to watch
+// properties (the outcome a successful editor save+sync produces),
+// read back exact (reopen), then onSettingsChanged must force a fetch
+// (timestamps cleared) for weather changes and keep schedule/cache
+// for visual/interval-only changes. Editor/sync failure outcomes are
+// in testGateSettingsSaveFailureOutcomes + tools/settings_save_sim.py:
+// simulator Properties.setValue bypasses the phone editor entirely.
+(:test)
+function testGateSettingsChangeMatrix(logger as Test.Logger) as Boolean {
+    var keys = ["weatherProvider", "owmApiKeyV2", "owmLocationOverrideV2",
+        "weatherLine1Shows", "weatherLine2Shows", "weatherFormat1",
+        "weatherFormat2", "colorTheme", "colorOverrideV2",
+        "colorOverride2V2", "owmRefreshInterval", "fontSize",
+        "sunriseFieldShows", "sunsetFieldShows"];
+    var prev = {} as Dictionary;
+    for (var i = 0; i < keys.size(); i++) {
+        prev[keys[i]] = Application.Properties.getValue(keys[i]);
+    }
+    var storageKeys = ["wx_settings_signature", "wx_last_update",
+        "owm_forecast_last_update", "owm_tomorrow_last_update",
+        "current_conditions", "hourly_forecast", "rain_forecast",
+        "tomorrow_weather", "owm_forecast_high", "owm_forecast_low",
+        "wx_error", "wx_error_code"];
+    var prevStorage = {} as Dictionary;
+    for (var i = 0; i < storageKeys.size(); i++) {
+        prevStorage[storageKeys[i]] = Application.Storage.getValue(storageKeys[i]);
+    }
+    var key = "0123456789abcdef0123456789abcdef";
+    var colors = "000000 ff6600 000000 000000 ff6600 000000 cc5200 e65c00 000000 cc5200 cc5200 cc5200 cc5200";
+    Application.Properties.setValue("weatherProvider", 1);
+    Application.Properties.setValue("owmApiKeyV2", key);
+    Application.Properties.setValue("owmLocationOverrideV2", "37.66141 -122.41904");
+    Application.Properties.setValue("weatherLine1Shows", 79);
+    Application.Properties.setValue("weatherLine2Shows", 77);
+    Application.Properties.setValue("weatherFormat1", "o, c");
+    Application.Properties.setValue("weatherFormat2", "p, x");
+    Application.Properties.setValue("colorTheme", 31);
+    Application.Properties.setValue("colorOverrideV2", colors);
+    Application.Properties.setValue("colorOverride2V2", colors);
+    Application.Properties.setValue("owmRefreshInterval", 900);
+    Application.Properties.setValue("fontSize", 1);
+    Application.Properties.setValue("sunriseFieldShows", 55);
+    Application.Properties.setValue("sunsetFieldShows", 36);
+    Application.Storage.deleteValue("wx_settings_signature");
+    Application.Storage.setValue("wx_last_update", 5000);
+    getApp().onSettingsChanged();
+    Background.deleteTemporalEvent();
+    var ok = (Application.Properties.getValue("owmApiKeyV2") as String).equals(key)
+        && (Application.Properties.getValue("owmLocationOverrideV2") as String)
+            .equals("37.66141 -122.41904")
+        && Application.Properties.getValue("weatherLine1Shows") == 79
+        && Application.Properties.getValue("weatherLine2Shows") == 77
+        && Application.Storage.getValue("wx_last_update") == null
+        && Application.Storage.getValue("wx_error_code") == null;
+    logger.debug("SETTINGS_MATRIX baseline ok=" + ok);
+
+    // Visual-only + interval-only: timestamps/cache kept.
+    Application.Storage.setValue("wx_last_update", 5000);
+    Application.Storage.setValue("owm_forecast_last_update", 5000);
+    Application.Properties.setValue("colorTheme", 12);
+    Application.Properties.setValue("fontSize", 0);
+    Application.Properties.setValue("owmRefreshInterval", 1800);
+    getApp().onSettingsChanged();
+    Background.deleteTemporalEvent();
+    ok = ok && Application.Storage.getValue("wx_last_update") == 5000
+        && Application.Storage.getValue("owm_forecast_last_update") == 5000
+        && FetchPolicy.configuredInterval() == 1800;
+    logger.debug("SETTINGS_MATRIX visual+interval ok=" + ok);
+
+    // Each weather change forces: key, location, lines, formats.
+    var changes = [
+        ["owmApiKeyV2", "fedcba9876543210fedcba9876543210"],
+        ["owmLocationOverrideV2", "37.66141,-122.41904"],
+        ["weatherLine1Shows", 60],
+        ["weatherLine2Shows", 61],
+        ["weatherFormat1", "t"],
+        ["weatherFormat2", "c"]
+    ] as Array;
+    for (var i = 0; i < changes.size(); i++) {
+        Application.Storage.setValue("wx_last_update", 5000);
+        var pair = changes[i] as Array;
+        Application.Properties.setValue(pair[0] as String, pair[1]);
+        getApp().onSettingsChanged();
+        Background.deleteTemporalEvent();
+        var forced = Application.Storage.getValue("wx_last_update") == null;
+        logger.debug("SETTINGS_MATRIX change " + pair[0] + " forced=" + forced);
+        ok = ok && forced;
+    }
+
+    // Provider switch clears other-provider cache, keeps key/location.
+    Application.Storage.setValue("current_conditions", {"condition" => 2});
+    Application.Properties.setValue("weatherProvider", 2);
+    getApp().onSettingsChanged();
+    Background.deleteTemporalEvent();
+    ok = ok && Application.Storage.getValue("current_conditions") == null
+        && (Application.Properties.getValue("owmApiKeyV2") as String).length() == 32;
+    Application.Properties.setValue("weatherProvider", 0);
+    getApp().onSettingsChanged();
+    Background.deleteTemporalEvent();
+    Application.Properties.setValue("weatherProvider", 1);
+    getApp().onSettingsChanged();
+    Background.deleteTemporalEvent();
+    logger.debug("SETTINGS_MATRIX provider-switch ok=" + ok);
+
+    // Invalid values reaching the watch must not crash settings paths.
+    ok = ok && Segment34App.parseLocationOverride("999,999") == null
+        && Segment34App.parseLocationOverride("abc") == null
+        && Segment34App.parseLocationOverride("37.66141,-122.41904") != null
+        && Segment34App.parseLocationOverride("37.66141 -122.41904") != null;
+    var tm = new ThemeManager();
+    tm.resetNightMode();
+    tm.update(0, 30, -1, 0, "not colors", "", null);
+    ok = ok && tm.colors.size() == 13;
+
+    for (var i = 0; i < keys.size(); i++) {
+        var v = prev.get(keys[i]);
+        if (v != null) { Application.Properties.setValue(keys[i], v); }
+    }
+    for (var i = 0; i < storageKeys.size(); i++) {
+        var v = prevStorage.get(storageKeys[i]);
+        if (v == null) { Application.Storage.deleteValue(storageKeys[i]); }
+        else { Application.Storage.setValue(storageKeys[i], v); }
+    }
+    Background.deleteTemporalEvent();
+    return ok;
+}
+
+// Save-failure outcomes as the watch sees them (editor model in
+// tools/settings_save_sim.py): whole-form poison, blank readback,
+// sync failure (stale watch values), partial sync, corrupted SET
+// types, invalid list values. Blank key must surface E01 at
+// onSettingsChanged, not blank/UNKNOWN at next fetch.
+(:test)
+function testGateSettingsSaveFailureOutcomes(logger as Test.Logger) as Boolean {
+    var keys = ["weatherProvider", "owmApiKeyV2", "owmLocationOverrideV2",
+        "colorOverrideV2", "owmRefreshInterval", "weatherLine1Shows"];
+    var prev = {} as Dictionary;
+    for (var i = 0; i < keys.size(); i++) {
+        prev[keys[i]] = Application.Properties.getValue(keys[i]);
+    }
+    var storageKeys = ["wx_settings_signature", "wx_last_update",
+        "owm_forecast_last_update", "owm_tomorrow_last_update",
+        "current_conditions", "hourly_forecast", "rain_forecast",
+        "tomorrow_weather", "owm_forecast_high", "owm_forecast_low",
+        "wx_error", "wx_error_code"];
+    var prevStorage = {} as Dictionary;
+    for (var i = 0; i < storageKeys.size(); i++) {
+        prevStorage[storageKeys[i]] = Application.Storage.getValue(storageKeys[i]);
+    }
+    var hashColors = "#000000 #ff6600 #000000 #000000 #ff6600 #000000 #cc5200 #e65c00 #000000 #cc5200 #cc5200 #cc5200 #cc5200";
+    var ok = true;
+
+    // Whole-form poison / blank readback / sync failure / partial
+    // sync (provider landed, key did not): all land here, key blank.
+    var outcomes = ["poison", "blank", "sync-fail", "partial"];
+    for (var i = 0; i < outcomes.size(); i++) {
+        Application.Properties.setValue("weatherProvider", 1);
+        Application.Properties.setValue("owmApiKeyV2", "");
+        Application.Properties.setValue("owmLocationOverrideV2", "");
+        Application.Properties.setValue("colorOverrideV2",
+            outcomes[i].equals("poison") ? hashColors : "");
+        Application.Storage.deleteValue("wx_settings_signature");
+        WeatherError.clear();
+        getApp().onSettingsChanged();
+        Background.deleteTemporalEvent();
+        var e01 = Application.Storage.getValue("wx_error_code") == 1
+            && (Application.Properties.getValue("owmApiKeyV2") as String)
+                .length() == 0;
+        logger.debug("SETTINGS_FAIL " + outcomes[i] + " E01=" + e01);
+        ok = ok && e01;
+    }
+
+    // Partial sync other way: key landed, location blank/invalid.
+    Application.Properties.setValue("owmApiKeyV2",
+        "0123456789abcdef0123456789abcdef");
+    Application.Properties.setValue("owmLocationOverrideV2", "999,999");
+    Application.Storage.deleteValue("wx_settings_signature");
+    WeatherError.clear();
+    getApp().onSettingsChanged();
+    Background.deleteTemporalEvent();
+    ok = ok && Application.Storage.getValue("wx_error_code") == null
+        && Segment34App.parseLocationOverride("999,999") == null;
+    logger.debug("SETTINGS_FAIL partial-key-only ok=" + ok);
+
+    // Corrupted SET types: simulator may accept or reject wrong-type
+    // writes; either way app paths must not crash and interval falls
+    // back. Log which the simulator does: that bounds what it proves.
+    var accepted = false;
+    try {
+        Application.Properties.setValue("weatherProvider", "1");
+        Application.Properties.setValue("owmApiKeyV2", 42);
+        Application.Properties.setValue("owmLocationOverrideV2", 42);
+        Application.Properties.setValue("owmRefreshInterval", "900");
+        accepted = !(Application.Properties.getValue("weatherProvider")
+            instanceof Number);
+    } catch (e) { accepted = false; }
+    logger.debug("SETTINGS_FAIL corrupt-types simulator-accepted=" + accepted);
+    try {
+        Application.Storage.deleteValue("wx_settings_signature");
+        getApp().onSettingsChanged();
+        Background.deleteTemporalEvent();
+        new Segment34ServiceDelegate().onTemporalEvent();
+        Background.deleteTemporalEvent();
+    } catch (e) { ok = false; }
+    if (accepted) {
+        ok = ok && FetchPolicy.configuredInterval() == 900;
+    }
+
+    // Invalid list values already on watch (corrupt/legacy SET).
+    Application.Properties.setValue("weatherProvider", 99);
+    Application.Properties.setValue("weatherLine1Shows", 999);
+    Application.Properties.setValue("owmRefreshInterval", 0);
+    try {
+        Application.Storage.deleteValue("wx_settings_signature");
+        getApp().onSettingsChanged();
+        Background.deleteTemporalEvent();
+        new Segment34ServiceDelegate().onTemporalEvent();
+        Background.deleteTemporalEvent();
+    } catch (e) { ok = false; }
+    ok = ok && FetchPolicy.configuredInterval() == 900;
+    logger.debug("SETTINGS_FAIL invalid-list ok=" + ok);
+
+    for (var i = 0; i < keys.size(); i++) {
+        var v = prev.get(keys[i]);
+        if (v != null) { Application.Properties.setValue(keys[i], v); }
+    }
+    for (var i = 0; i < storageKeys.size(); i++) {
+        var v = prevStorage.get(storageKeys[i]);
+        if (v == null) { Application.Storage.deleteValue(storageKeys[i]); }
+        else { Application.Storage.setValue(storageKeys[i], v); }
+    }
+    Background.deleteTemporalEvent();
+    return ok;
+}

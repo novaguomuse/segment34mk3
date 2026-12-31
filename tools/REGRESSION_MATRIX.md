@@ -24,7 +24,7 @@ on the exact candidate.
 
 | Area | Evidence |
 |---|---|
-| API keys / settings save | `testSafePropertyGetters`, `testWeatherSettingsSignature`, `testVisualSettingsSaveKeepsSchedule`, corrupt-storage gate tests |
+| API keys / settings save | `testGateAllPropertiesRoundtrip`, `testGateSettingsChangeMatrix` (provider/key/location/lines/colors/formats/interval/visual, save/readback/onSettingsChanged), `testGateSettingsSaveFailureOutcomes` (poison/blank/sync-fail/partial/corrupt-types/invalid-list -> E01, no crash), `tools/settings_save_sim.py` editor+sync+SET model vs compiled schema (whole-form poison, blank readback, sync fail/partial, corrupt SET, invalid values) in gate. Simulator Properties.setValue bypasses phone editor/sync/SET: model is not Garmin proof |
 | OWM APIs | One Call current/hourly/15-min fixtures, pagination gap/duplicate/bad-next, cap 500, free fallback decision tests |
 | Battery optimizations | Adaptive forecast, clear/low-battery hourly current, sleep suppression wake-1h, retry once, minute/hourly refresh, skip hidden, lazy graph/AOD resources |
 | Weather today permutations | `testGateTodayMatrixPermutations`: 12 conditions x 9 transition shapes |
@@ -34,4 +34,5 @@ on the exact candidate.
 | Memory | Gate GATE_MEM probe, peak headroom floor 8192 bytes |
 | 1.0.13 | OWM key blank readback; provider Garmin + weather-data fields UNKNOWN/blank from stale cross-provider storage | Provider switch clears cached weather; all-property roundtrip + provider/field combo gate tests; compiled schema check | Gate tests + schema; device settings-sync proof pending |
 | 1.0.14 pending | OWM key + location override blank after save on device; upstream saved | Explicit maxLength all alphaNumeric, `#`-free baked color defaults (dual-format parser), space-separator location, gate save-safe default validation | Gate tests + compiled schema; device save proof pending |
-| 1.0.15 pending | Line2 `UNKNOWN`, Line1 blank, no root cause visible | Compact error codes both lines, compact detail + stored last-error log, fresh key/location/color property IDs bypass old SET entries, blank-key simulator before/after proof | `testGateBlankOwmKeyUnknownThenValidCurrent`, `testGateWeatherErrorCodesAndDebugLog`; scenarios 8 E01, 9 E09 |
+| 1.0.15 | Line2 `UNKNOWN`, Line1 blank, no root cause visible | Compact error codes both lines, compact detail + stored last-error log, fresh key/location/color property IDs bypass old SET entries, blank-key simulator before/after proof | `testGateBlankOwmKeyUnknownThenValidCurrent`, `testGateWeatherErrorCodesAndDebugLog`; scenarios 8 E01, 9 E09 |
+| 1.0.16 pending | v1.0.15 device E01, key blank after save despite fresh IDs; simulator never simulated editor save errors | Settings save simulator in gate + settings-change/failure-outcome gate tests; blank key surfaces E01 at onSettingsChanged; corrupted interval type falls back 900 | Gate settings-sim log + tests; device editor/sync behavior still unverified |

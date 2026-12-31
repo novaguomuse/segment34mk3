@@ -83,6 +83,18 @@ for x in d['settings']:
     assert re.fullmatch(r'[A-Za-z0-9 ,]*', x['defaultValue']), (x['key'], x['defaultValue'])
 print('string defaults save-safe: maxLength explicit, no rejected chars')
 PYEOF
+# Settings editor/save/sync failure simulation. Simulator
+# Properties.setValue bypasses the phone editor, whole-form
+# validation, sync, and the .SET file (v1.0.15 E01 device failure
+# lived in that layer), so model it against the compiled schema:
+# whole-form poison, blank readback, sync failure, partial sync,
+# corrupted SET types, invalid values, save/reopen readback.
+python3 tools/settings_save_sim.py out/fixed-settings.json \
+  > ../settings-sim.log 2>&1 \
+  || { cat ../settings-sim.log; fail "settings save simulator"; }
+grep -E "SETTINGS_SIM FAIL" ../settings-sim.log \
+  && fail "settings save simulator failures"
+tail -1 ../settings-sim.log
 echo "build ok: $(stat -c%s out/fixed.prg) prg, $(stat -c%s out/beta.iq) iq"
 sha256sum out/fixed.prg out/test.prg out/beta.iq
 

@@ -142,6 +142,9 @@ class Segment34App extends Application.AppBase {
             Application.Storage.deleteValue("owm_tomorrow_last_update");
             WeatherError.clear();
             scheduleEarliestFetch();
+            // Blank key after a save: E01 now, not at next fetch.
+            // Signature hash:length is 0:0 exactly when key blank.
+            if (signature.find("1|0:0|") == 0) { WeatherError.set(1, 0); }
         } else {
             // Visual/interval-only save: re-anchor schedule to last
             // update with current interval, no forced download.

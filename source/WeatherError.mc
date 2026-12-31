@@ -29,9 +29,8 @@ class WeatherError {
 
     static function display(code as Number, detail as Number) as String {
         var num = code.format("%02d");
-        var line = detail == 0 ? "ERR E" + num + " " + label(code)
+        return detail == 0 ? "ERR E" + num + " " + label(code)
             : "E" + num + " " + label(code) + " " + detail.toString();
-        return line;
     }
 
     static function set(code as Number, detail as Number) as Void {
