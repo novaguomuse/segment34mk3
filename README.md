@@ -31,7 +31,7 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
-### v1.0.18 (pending)
+### v1.0.18
 - Memory trim for settings-save headroom: graph rendering, Open-Meteo provider, and manual next-event title settings removed from personal beta. Gate floor raised to 12288 bytes headroom, aim 15360; settings-change peak probe and structural golden schema tests added.
 
 ### v1.0.17
