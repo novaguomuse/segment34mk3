@@ -31,7 +31,7 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
-### v1.0.14 (pending)
+### v1.0.14
 - String settings save fix: explicit maxLength on all 11 alphaNumeric settings, baked custom-color defaults without `#` (parser accepts both forms), location override accepts space separator. One invalid alphaNumeric field can reject whole-form save, reverting OWM key/location.
 - Gate: compiled string defaults validated save-safe (maxLength covers default, no editor-rejected characters).
 
