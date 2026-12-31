@@ -176,16 +176,16 @@ class OpenWeatherService {
         _oneCallStart = (now / 3600) * 3600;
         _oneCallNextStart = _oneCallStart;
         var sched = FetchPolicy.currentSchedule();
-        if (sched == null) {
-            _oneCallNeeded = 24;
-        } else if (_fullHorizon) {
+        if (_fullHorizon) {
             _oneCallNeeded = FetchPolicy.hourlySlotCount(
                 now, System.getClockTime().timeZoneOffset,
-                sched[0] as Number, sched[1] as Number);
+                sched == null ? -1 : sched[0] as Number,
+                sched == null ? -1 : sched[1] as Number);
         } else {
             _oneCallNeeded = FetchPolicy.nearSlotCount(
                 now, System.getClockTime().timeZoneOffset,
-                sched[0] as Number, sched[1] as Number);
+                sched == null ? -1 : sched[0] as Number,
+                sched == null ? -1 : sched[1] as Number);
         }
         fetchOneCallPage();
     }
@@ -204,8 +204,8 @@ class OpenWeatherService {
     hidden function fetchOneCallPage() as Void {
         var remaining = _oneCallNeeded - _oneCallEntries.size();
         if (remaining <= 0) { finishOneCall(); return; }
-        if (_oneCallPage >= 12) { fetchFreeForecastFallback(); return; }
-        if (!reserveOneCall()) { fetchFreeForecastFallback(); return; }
+        if (_oneCallPage >= 12) { fetchFreeForecastFallback(-402); return; }
+        if (!reserveOneCall()) { fetchFreeForecastFallback(0); return; }
         var cnt = _oneCallNextCnt;
         if (cnt > remaining) { cnt = remaining; }
         if (cnt > 4) { cnt = 4; }
@@ -390,6 +390,22 @@ class OpenWeatherService {
         return null;
     }
 
+    // Compact retained hourly entry: [time, wet, pop, condition,
+    // temp]. Full dictionaries for 35-48 hours retained across
+    // pagination pages shrink background (64KB on fr970) response
+    // conversion headroom; Dec 31 11:48 fallback transition stored
+    // but tomorrow stayed E09, the free cnt8 partial-coverage shape.
+    static function compactEntry(e as Dictionary) as Array {
+        return [e.get("forecastTime") as Number,
+            entryWet(e) ? 1 : 0,
+            e.get("precipitationChance") == null ? 0
+                : e.get("precipitationChance") as Number,
+            e.get("condition") == null ? 53
+                : e.get("condition") as Number,
+            e.get("temperature") == null ? 0
+                : e.get("temperature") as Number] as Array;
+    }
+
     static function entryWet(e as Dictionary) as Boolean {
         if (e.get("wet") != null && (e.get("wet") as Number) == 1) { return true; }
         if (e.get("owmConditionId") != null) {
@@ -444,22 +460,35 @@ class OpenWeatherService {
         }
         var lastT = 0;
         for (var i = 0; i < entries.size(); i++) {
-            var e = entries[i] as Dictionary;
-            var t = e.get("forecastTime") as Number?;
-            if (t == null) { continue; }
-            var time = t as Number;
+            var raw = entries[i];
+            var time = 0;
+            var wet = false;
+            var pop = 0;
+            if (raw instanceof Array) {
+                var a = raw as Array;
+                if (a.size() < 5) { continue; }
+                time = a[0] as Number;
+                wet = (a[1] as Number) == 1 || (a[2] as Number) >= 50;
+                pop = a[2] as Number;
+            } else {
+                var e = raw as Dictionary;
+                var t = e.get("forecastTime") as Number?;
+                if (t == null) { continue; }
+                time = t as Number;
+                wet = entryWet(e);
+                pop = e.get("precipitationChance") == null ? 0
+                    : e.get("precipitationChance") as Number;
+            }
             if (time > lastT) { lastT = time; }
             // Current endpoint wins for current hour: a forecast slot
             // at/before now saying mist/dry must not create a false
             // dry transition while current says heavy rain.
             if (currentWet >= 0 && time <= now) { continue; }
-            var wet = entryWet(e);
             if (!started) { stateWet = wet; started = true; continue; }
             if (wet != stateWet && flips.size() < 24) {
-                var pop = e.get("precipitationChance");
                 flips.add(wet ? 0 : 1);
                 flips.add(time);
-                flips.add(pop == null ? 0 : pop as Number);
+                flips.add(pop);
                 stateWet = wet;
             }
         }
@@ -558,26 +587,31 @@ class OpenWeatherService {
     }
 
     function onOneCallResponse(responseCode as Number, data as Dictionary?) as Void {
-        if (responseCode != 200 || data == null) { fetchFreeForecastFallback(); return; }
+        if (responseCode != 200 || data == null) { fetchFreeForecastFallback(responseCode); return; }
         var remaining = _oneCallNeeded - _oneCallEntries.size();
         var expected = (_oneCallLastT == 0) ? _oneCallStart : _oneCallLastT + 3600;
         var parsed = parseOneCallPage(data as Dictionary, expected,
             _oneCallLastT, remaining);
-        if (!(parsed[0] as Boolean)) { fetchFreeForecastFallback(); return; }
+        if (!(parsed[0] as Boolean)) { fetchFreeForecastFallback(0); return; }
         var entries = parsed[1] as Array;
-        for (var i = 0; i < entries.size(); i++) { _oneCallEntries.add(entries[i]); }
+        for (var i = 0; i < entries.size(); i++) {
+            // First 8 stay dictionaries for hourly_forecast fields;
+            // the tomorrow tail is compact arrays only.
+            _oneCallEntries.add(_oneCallEntries.size() < 8
+                ? entries[i] : compactEntry(entries[i] as Dictionary));
+        }
         _oneCallLastT = parsed[4] as Number;
         _oneCallPage++;
         if (_oneCallEntries.size() >= _oneCallNeeded) { finishOneCall(); return; }
         var nextStart = parsed[2] as Number;
-        if (nextStart == 0) { fetchFreeForecastFallback(); return; }
+        if (nextStart == 0) { fetchFreeForecastFallback(0); return; }
         _oneCallNextStart = nextStart;
         _oneCallNextCnt = parsed[3] as Number;
         fetchOneCallPage();
     }
 
     hidden function finishOneCall() as Void {
-        if (_oneCallEntries.size() < _oneCallNeeded) { fetchFreeForecastFallback(); return; }
+        if (_oneCallEntries.size() < _oneCallNeeded) { fetchFreeForecastFallback(0); return; }
         // Full horizon: scan through tomorrow sleep, no today-sleep
         // cutoff. Near horizon: preserve stored tomorrow/existing
         // transition beyond near coverage for Line2 suffix.
@@ -662,10 +696,16 @@ class OpenWeatherService {
         var high = null as Number?; var low = null as Number?;
         for (var i = 0; i < _oneCallEntries.size(); i++) {
             if (i < 8) { hf.add(_oneCallEntries[i]); }
-            if (i < 24 && _oneCallEntries[i].get("temperature") != null) {
-                var t = _oneCallEntries[i].get("temperature") as Number;
-                if (high == null || t > (high as Number)) { high = t; }
-                if (low == null || t < (low as Number)) { low = t; }
+            if (i < 24) {
+                var raw = _oneCallEntries[i];
+                var t = (raw instanceof Array)
+                    ? (raw as Array)[4] as Number
+                    : ((raw as Dictionary).get("temperature") == null ? null
+                        : (raw as Dictionary).get("temperature") as Number);
+                if (t != null) {
+                    if (high == null || (t as Number) > (high as Number)) { high = t; }
+                    if (low == null || (t as Number) < (low as Number)) { low = t; }
+                }
             }
         }
         Application.Storage.setValue("hourly_forecast", hf);
@@ -691,6 +731,7 @@ class OpenWeatherService {
             if (tomorrow != null) {
                 Application.Storage.setValue("tomorrow_weather", tomorrow);
                 Application.Storage.setValue("owm_tomorrow_last_update", now);
+                Application.Storage.deleteValue("wx_fcst_diag");
             }
         }
         var cc = Application.Storage.getValue("current_conditions") as Dictionary?;
@@ -705,7 +746,13 @@ class OpenWeatherService {
         scheduleNext(true);
     }
 
-    hidden function fetchFreeForecastFallback() as Void {
+    hidden function fetchFreeForecastFallback(detail as Number) as Void {
+        // Preserve why One Call pagination failed: fallback success
+        // clears wx_error, and tomorrow partial coverage then shows
+        // only E09 with the root cause lost (Dec 31 11:48).
+        if (detail != 0) {
+            Application.Storage.setValue("wx_fcst_diag", detail);
+        }
         Application.Storage.setValue("owm_full_forecast_attempt",
             Time.now().value());
         _fallbackTried = false;
@@ -1000,6 +1047,7 @@ class OpenWeatherService {
             if (tomorrow != null) {
                 Application.Storage.setValue("tomorrow_weather", tomorrow);
                 Application.Storage.setValue("owm_tomorrow_last_update", now);
+                Application.Storage.deleteValue("wx_fcst_diag");
             }
         }
         if (RainForecast.isEnabled()) {

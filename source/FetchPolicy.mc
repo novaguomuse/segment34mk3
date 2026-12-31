@@ -201,7 +201,7 @@ class FetchPolicy {
     // evening without fetching the tomorrow tail.
     static function nearSlotCount(now as Number, tzOffsetSec as Number,
             sleepSec as Number, wakeSec as Number) as Number {
-        if (sleepSec < 0 || wakeSec < 0 || sleepSec == wakeSec) { return 24; }
+        if (sleepSec < 0 || wakeSec < 0 || sleepSec == wakeSec) { return 16; }
         var horizon = todaySleepStart(now, tzOffsetSec, sleepSec) - now;
         var slots = (horizon + 3599) / 3600;
         if (slots < 12) { slots = 12; }
@@ -375,13 +375,20 @@ class FetchPolicy {
         return [true, storedDay, storedCount + 1];
     }
 
-    // Hourly slots now through tomorrow sleep, cap 48.
+    // Hourly slots from current hour through tomorrow window end,
+    // cap 48. Window end is tomorrow sleep start, or 22:00 when no
+    // usable schedule: the old schedule-null 24 slots ended tomorrow
+    // morning, tomorrow coverage validation rejected it, and Line1
+    // stayed E09 while the transition stored fine.
     static function hourlySlotCount(now as Number, tzOffsetSec as Number,
             sleepSec as Number, wakeSec as Number) as Number {
-        if (sleepSec < 0 || wakeSec < 0 || sleepSec == wakeSec) { return 24; }
-        var horizon = tomorrowSleepStart(now, tzOffsetSec, sleepSec) - now;
-        if (horizon <= 0) { return 24; }
-        var slots = (horizon + 3599) / 3600;
+        var window = (sleepSec < 0 || wakeSec < 0 || sleepSec == wakeSec)
+            ? RainForecast.tomorrowWindow(now, tzOffsetSec)
+            : RainForecast.tomorrowWindowForSchedule(
+                now, tzOffsetSec, sleepSec, wakeSec);
+        var start = (now / 3600) * 3600;
+        var slots = ((window[2] as Number) - start + 3599) / 3600;
+        if (slots < 24) { slots = 24; }
         if (slots > 48) { slots = 48; }
         return slots;
     }

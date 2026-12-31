@@ -1,6 +1,6 @@
 #!/bin/bash
 # Seeded Line1/Line2 simulator scenarios (gate-only copy, never uploaded).
-# Rotates 12 storage scenarios every 7s, prints rendered Line1/Line2/top,
+# Rotates 13 storage scenarios every 7s, prints rendered Line1/Line2/top,
 # screenshots each. Usage: tools/simulator_scenarios.sh [outdir]
 set -u
 cd "$(dirname "$0")/.."
@@ -41,6 +41,7 @@ seed = '''
             "observationLocationPosition" => [37.66f, -122.42f]} as Dictionary;
         Application.Storage.deleteValue("wx_error");
         Application.Storage.deleteValue("wx_error_code");
+        Application.Storage.deleteValue("wx_fcst_diag");
         Application.Storage.deleteValue("hourly_forecast");
         if (idx == 0) { // tomorrow rain range + heavy rain dry 8h
             cc["condition"] = 15; cc["owmConditionId"] = 502; cc["wet"] = 1;
@@ -108,6 +109,11 @@ seed = '''
             Application.Storage.deleteValue("tomorrow_weather");
             Application.Storage.setValue("wx_error_code", 9);
             Application.Storage.setValue("wx_error", "ERR E09 TMRW");
+        } else if (idx == 12) { // Dec31 11:48 fallback: E09 detail, LT dry 4h
+            cc["condition"] = 14; cc["owmConditionId"] = 500; cc["wet"] = 1;
+            Application.Storage.setValue("rain_forecast", [1, now + 4 * 3600, 0]);
+            Application.Storage.deleteValue("tomorrow_weather");
+            Application.Storage.setValue("wx_fcst_diag", -403);
         } else { // snow dry 5h, tomorrow overcast
             cc["condition"] = 16; cc["owmConditionId"] = 600; cc["wet"] = 1;
             Application.Storage.setValue("rain_forecast", [1, now + 5 * 3600, 0]);
@@ -127,7 +133,7 @@ s = s.replace(needle, seed + needle)
 hook = '        var unix_timestamp = nowMoment.value();\n'
 assert s.count(hook) == 1
 s = s.replace(hook, hook + '''        if (_gateStart == 0) { _gateStart = unix_timestamp; }
-        var _gateNow = ((unix_timestamp - _gateStart) / 7) % 12;
+        var _gateNow = ((unix_timestamp - _gateStart) / 7) % 13;
         if (_gateNow != _gateIdx) {
             _gateIdx = _gateNow;
             _gatePrinted = false;
@@ -153,9 +159,9 @@ mkdir -p out
   -y "$KEY" -d fr970 -w -r >../build.log 2>&1 \
   || { tail -20 ../build.log; fail build; }
 echo "scenario prg $(stat -c%s out/scen.prg)"
-timeout 135 xvfb-run -a -s "-screen 0 1280x1024x24" bash -c \
-  "'$SDK/bin/simulator' & sleep 8; timeout 115 '$SDK/bin/monkeydo' '$OUT/src/out/scen.prg' fr970 & \
-   sleep 16; for i in 0 1 2 3 4 5 6 7 8 9 10 11; do ffmpeg -y -loglevel error -f x11grab -video_size 1280x1024 -i \"\$DISPLAY\" -frames:v 1 \"$OUT/scenario-\$i.png\"; sleep 7; done; wait; echo done" \
+timeout 145 xvfb-run -a -s "-screen 0 1280x1024x24" bash -c \
+  "'$SDK/bin/simulator' & sleep 8; timeout 125 '$SDK/bin/monkeydo' '$OUT/src/out/scen.prg' fr970 & \
+   sleep 16; for i in 0 1 2 3 4 5 6 7 8 9 10 11 12; do ffmpeg -y -loglevel error -f x11grab -video_size 1280x1024 -i \"\$DISPLAY\" -frames:v 1 \"$OUT/scenario-\$i.png\"; sleep 7; done; wait; echo done" \
   > "$OUT/scenarios.log" 2>&1
 grep -E '^SCENARIO' "$OUT/scenarios.log" || fail "no scenario log"
 grep -qiE 'Out Of Memory|app crash' "$OUT/scenarios.log" && fail "crash/OOM"
@@ -177,6 +183,7 @@ expected = {
  9: ('ERR E09 TMRW', 'BRKN CLD RAIN 13H'),
  10: ('TMRW RAIN 11AM', 'MOD RAIN DRY 4H'),
  11: ('ERR E09 TMRW', 'MOD RAIN E09'),
+ 12: ('E09 FCST -403', 'LT RAIN DRY 4H'),
 }
 for i, exp in expected.items():
     assert got.get(i) == exp, (i, got.get(i), exp)

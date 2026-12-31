@@ -494,3 +494,58 @@ function testDec31HttpNextTomorrowAndDrySuffix(logger as Test.Logger) as Boolean
         && line2.equals("MOD RAIN DRY 4H")
         && tomorrow != null && line1.equals("TMRW RAIN 11AM");
 }
+
+
+// Dec 31, 2026 11:48 PST device: Line1 ERR E09 TMRW, Line2
+// LT RAIN DRY 4H, date fixed. Live free fallback cnt8 exactly gives
+// wet 13:00 -> dry 16:00 (DRY 4H) and tomorrow coverage only to
+// Jan 1 10:00, rejected by tomorrow coverage validation. One Call
+// pagination must therefore have failed before completion; retained
+// full dictionaries for 35 hourly entries are the memory suspect in
+// the 64KB background process. Compact entries after the first 8
+// must still resolve transition + tomorrow.
+(:test)
+function testDec31FallbackDry4TomorrowE09CompactOneCall(logger as Test.Logger) as Boolean {
+    var now = 1798746480; // Dec 31, 2026 11:48 PST
+    var start = 1798743600; // 11:00 PST
+    var free = [] as Array;
+    for (var i = 0; i < 8; i++) {
+        var wet = i == 0 ? 1 : 0;
+        var e = makeTransitionEntry(start + (2 + i * 3) * 3600,
+            wet, wet == 1 ? 20 : 10);
+        e["condition"] = wet == 1 ? 14 : 20;
+        e["owmConditionId"] = wet == 1 ? 500 : 804;
+        free.add(e);
+    }
+    var freeTr = OpenWeatherService.resolveTransition(free, null, null, now, 10800, 1);
+    var freeTomorrow = RainForecast.tomorrowFromEntries(free, now, -28800);
+    var freeLine2 = WeatherDisplayHelper.formatSmartWeatherLine(500, 14, freeTr, now);
+
+    var entries = [] as Array;
+    for (var i = 0; i < 35; i++) {
+        var t = start + i * 3600;
+        var wet2 = (i == 0 || (i >= 24 && i <= 26)) ? 1 : 0;
+        if (i < 8) {
+            var d = makeTransitionEntry(t, wet2, wet2 == 1 ? 80 : 10);
+            d["condition"] = wet2 == 1 ? 14 : 20;
+            d["owmConditionId"] = wet2 == 1 ? 500 : 804;
+            d["temperature"] = 10;
+            entries.add(d);
+        } else {
+            entries.add([t, wet2, wet2 == 1 ? 80 : 10,
+                wet2 == 1 ? 14 : 20, 10] as Array);
+        }
+    }
+    var tr = OpenWeatherService.resolveTransition(entries, null, null, now, 3600, 1);
+    var tomorrow = RainForecast.tomorrowFromEntries(entries, now, -28800);
+    var line1 = tomorrow == null ? "" : WeatherDisplayHelper.formatTomorrowWeatherLine(
+        tomorrow, tomorrow[0] as Number, -28800);
+    var line2 = WeatherDisplayHelper.formatSmartWeatherLine(500, 14, tr, now);
+    logger.debug("DEC31_1148 freeL2=[" + freeLine2 + "] L1=[" + line1
+        + "] L2=[" + line2 + "]");
+    return freeLine2.equals("LT RAIN DRY 4H") && freeTomorrow == null
+        && tr != null && tr[0] == 1 && tr[1] == start + 3600
+        && line2.equals("LT RAIN DRY 12M")
+        && tomorrow != null && line1.equals("TMRW RAIN 11AM")
+        && FetchPolicy.hourlySlotCount(now, -28800, -1, -1) == 35;
+}

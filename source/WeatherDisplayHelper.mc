@@ -493,8 +493,17 @@ class WeatherDisplayHelper {
             stored, window[0] as Number, tzOffset);
         if (line.length() == 0) {
             var root = rootError();
-            line = (root.find("E07") != null || root.find("E08") != null)
-                ? WeatherError.display(9, 0) : root;
+            if (root.find("E07") != null || root.find("E08") != null) {
+                // Tomorrow missing after a forecast fallback: show
+                // the preserved One Call failure detail, e.g.
+                // E09 FCST -403, instead of bare E09.
+                var diag = Application.Storage.getValue("wx_fcst_diag");
+                line = diag instanceof Number && (diag as Number) != 0
+                    ? "E09 FCST " + (diag as Number).toString()
+                    : WeatherError.display(9, 0);
+            } else {
+                line = root;
+            }
         }
         _cachedTomorrowWeatherStr = line;
         return _cachedTomorrowWeatherStr as String;

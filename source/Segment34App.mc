@@ -113,7 +113,7 @@ class Segment34App extends Application.AppBase {
     // refetch earliest. Stale cross-provider storage showed UNKNOWN/blank.
     static function clearProviderWeatherStorage() as Void {
         var keys = ["current_conditions", "hourly_forecast", "rain_forecast",
-            "tomorrow_weather", "wx_error", "wx_error_code",
+            "tomorrow_weather", "wx_error", "wx_error_code", "wx_fcst_diag",
             "wx_last_update",
             "owm_forecast_last_update", "owm_tomorrow_last_update"];
         for (var i = 0; i < keys.size(); i++) {

@@ -111,31 +111,49 @@ class RainForecast {
         var firstT = 0;
         var lastT = 0;
         for (var i = 0; i < entries.size(); i++) {
-            var e = entries[i] as Dictionary;
-            var t = e.get("forecastTime");
-            if (t == null) { continue; }
-            var time = t as Number;
+            // Entries are dictionaries, or compact arrays
+            // [time, wet, pop, condition, temp] after the first 8
+            // One Call hours (background memory, Dec 31 E09).
+            var raw = entries[i];
+            var time = 0;
+            var pop = 0;
+            var wet = false;
+            var cond = null as Number?;
+            if (raw instanceof Array) {
+                var a = raw as Array;
+                if (a.size() < 5) { continue; }
+                time = a[0] as Number;
+                wet = (a[1] as Number) == 1;
+                pop = a[2] as Number;
+                cond = a[3] as Number;
+            } else {
+                var e = raw as Dictionary;
+                var t = e.get("forecastTime");
+                if (t == null) { continue; }
+                time = t as Number;
+                if (e.get("precipitationChance") != null) {
+                    pop = e.get("precipitationChance") as Number;
+                }
+                wet = pop >= THRESHOLD;
+                if (e.get("wet") != null && (e.get("wet") as Number) == 1) { wet = true; }
+                if (e.get("owmConditionId") != null) {
+                    var oid = e.get("owmConditionId") as Number;
+                    if (oid >= 200 && oid < 700) { wet = true; }
+                }
+                if (e.get("precipitationAmount") != null
+                        && (e.get("precipitationAmount") as Float) > 0.0f) { wet = true; }
+                if (e.get("condition") != null) {
+                    cond = e.get("condition") as Number;
+                }
+            }
             if (time < start || time >= end) { continue; }
             if (!found || time < firstT) { firstT = time; }
             if (time > lastT) { lastT = time; }
             found = true;
-            var pop = 0;
-            if (e.get("precipitationChance") != null) {
-                pop = e.get("precipitationChance") as Number;
-            }
-            var wet = pop >= THRESHOLD;
-            if (e.get("wet") != null && (e.get("wet") as Number) == 1) { wet = true; }
-            if (e.get("owmConditionId") != null) {
-                var oid = e.get("owmConditionId") as Number;
-                if (oid >= 200 && oid < 700) { wet = true; }
-            }
-            if (e.get("precipitationAmount") != null
-                    && (e.get("precipitationAmount") as Float) > 0.0f) { wet = true; }
+            if (pop >= THRESHOLD) { wet = true; }
             if (pop > maxPop || (maxPop == 0 && condition == 53)) {
                 if (pop > maxPop) { maxPop = pop; }
-                if (e.get("condition") != null) {
-                    condition = e.get("condition") as Number;
-                }
+                if (cond != null) { condition = cond as Number; }
             }
             if (rainStart == 0 && wet) { rainStart = time; }
             if (rainStart > 0 && rainEnd == 0 && time > rainStart && !wet) {

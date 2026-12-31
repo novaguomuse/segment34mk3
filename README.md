@@ -31,6 +31,9 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
+### v1.0.21
+- Fix Line1 E09 with Line2 transition stored (Dec 31 11:48 LT RAIN DRY 4H): that shape is free fallback cnt=8 partial tomorrow coverage after One Call pagination fails. Retained One Call hourly entries after the first 8 are compact arrays instead of full dictionaries to protect background response-conversion memory; full horizon aligns to tomorrow window end even without a usable sleep schedule; preserved forecast failure detail shows as E09 FCST -403 instead of bare E09.
+
 ### v1.0.20
 - Forecast -403 hardening: E05 FCST -403 is Garmin NETWORK_RESPONSE_OUT_OF_MEMORY converting the forecast response in the background, not HTTP 403. Free fallback capped at proven cnt=8, retained One Call entries freed before fallback, and -403/-402 retries halve payload 8 -> 4 -> 2 before surfacing E05.
 

@@ -159,7 +159,7 @@ function testHourlySlotCountAndEstimate(logger as Test.Logger) as Boolean {
     var midnight = 1798617600; var tz = -8 * 3600;
     return FetchPolicy.hourlySlotCount(midnight + 15 * 3600, tz, 22 * 3600, 7 * 3600) == 31
         && FetchPolicy.hourlySlotCount(midnight + 6 * 3600, tz, 22 * 3600, 7 * 3600) == 40
-        && FetchPolicy.hourlySlotCount(midnight, tz, -1, 7 * 3600) == 24
+        && FetchPolicy.hourlySlotCount(midnight, tz, -1, 7 * 3600) == 46
         && FetchPolicy.oneCallPageCnt() == 4
         && FetchPolicy.oneCallPageCount(31) == 8
         && FetchPolicy.oneCallPageCount(40) == 10
@@ -249,7 +249,7 @@ function testNearSlotCount(logger as Test.Logger) as Boolean {
     return FetchPolicy.nearSlotCount(midnight + 6 * 3600, tz, 22 * 3600, 7 * 3600) == 16
         && FetchPolicy.nearSlotCount(midnight + 15 * 3600, tz, 22 * 3600, 7 * 3600) == 12
         && FetchPolicy.nearSlotCount(midnight + 21 * 3600, tz, 22 * 3600, 7 * 3600) == 12
-        && FetchPolicy.nearSlotCount(midnight, tz, -1, 7 * 3600) == 24;
+        && FetchPolicy.nearSlotCount(midnight, tz, -1, 7 * 3600) == 16;
 }
 
 (:test)
