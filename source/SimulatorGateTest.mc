@@ -57,7 +57,7 @@ function testGateThemePalettesExact(logger as Test.Logger) as Boolean {
     tm.resetNightMode();
     tm.update(0, 23, -1, 0, "", "", null);
     if (tm.colors[1] != 0xff960c || tm.colors[6] != 0xffac3f) { return false; }
-    var custom = "#000000 #ff6600 #000000 #000000 #ff6600 #000000 #cc5200 #e65c00 #000000 #cc5200 #cc5200 #cc5200 #cc5200";
+    var custom = "000000ff6600000000000000ff6600000000cc5200e65c00000000cc5200cc5200cc5200cc5200";
     tm.resetNightMode();
     tm.update(0, 30, -1, 0, custom, "", null);
     return tm.colors.size() == 13 && tm.colors[1] == 0xff6600;
@@ -158,12 +158,12 @@ function testGateFetchTimeOfDayMatrix(logger as Test.Logger) as Boolean {
 // OWM API key property roundtrip: save, reload, signature sees length.
 (:test)
 function testGateOwmApiKeyPropertyRoundtrip(logger as Test.Logger) as Boolean {
-    var previous = Application.Properties.getValue("owmApiKeyV2");
-    Application.Properties.setValue("owmApiKeyV2", "0123456789abcdef0123456789abcdef");
-    var loaded = Application.Properties.getValue("owmApiKeyV2");
+    var previous = Application.Properties.getValue("owmApiKeyV3");
+    Application.Properties.setValue("owmApiKeyV3", "0123456789abcdef0123456789abcdef");
+    var loaded = Application.Properties.getValue("owmApiKeyV3");
     var sig = Segment34App.weatherSettingsSignature(1,
         loaded instanceof String ? loaded as String : "", "", 79, 77, -2, -2, "", "");
-    Application.Properties.setValue("owmApiKeyV2",
+    Application.Properties.setValue("owmApiKeyV3",
         previous instanceof String ? previous as String : "");
     return loaded instanceof String
         && (loaded as String).equals("0123456789abcdef0123456789abcdef")
@@ -172,11 +172,11 @@ function testGateOwmApiKeyPropertyRoundtrip(logger as Test.Logger) as Boolean {
 
 // All 85 properties (63 number, 11 string, 11 boolean) roundtrip:
 // set non-default, reload exact, restore previous. Settings-save proof
-// for every property type, not only owmApiKeyV2.
+// for every property type, not only owmApiKeyV3.
 (:test)
 function testGateAllPropertiesRoundtrip(logger as Test.Logger) as Boolean {
     var numKeys = ["colorTheme", "nightColorTheme", "nightThemeActivation", "hourFormat", "timeSeparator", "tempUnit", "distanceUnit", "windUnit", "precipAmountUnit", "pressureUnit", "notificationCountShows", "secondsShows", "topPartShows", "sunriseFieldShows", "sunsetFieldShows", "histogramData", "histogramSize", "graphStyle", "clockOutlineStyle", "clockGradientOverlay", "clockFont", "fontSize", "updateFreq", "batteryVariant", "weatherLine1Shows", "weatherLine2Shows", "fieldLayout", "leftValueShows", "middleValueShows", "rightValueShows", "fourthValueShows", "bottomFieldShows", "bottomField2Shows", "bottomGraphStyle", "aodStyle", "aodFieldShows", "aodRightFieldShows", "dateFieldShows", "leftBarShows", "rightBarShows", "sideBarWidth", "aodAlignment", "dateAlignment", "bottomFieldAlignment", "bottomFieldLabelAlignment", "dateFormat", "smallFontVariant", "bottomFontVariant", "hemisphere", "tzOffset1", "tzOffset2", "tzHourFormat", "icon1", "icon2", "weekOffset", "pressToOpenTop", "pressToOpenMiddle", "pressToOpenBottomLeft", "pressToOpenBottomCenter", "pressToOpenBottomRight", "labelVisibility", "weatherProvider", "owmRefreshInterval"];
-    var strKeys = ["colorOverrideV2", "colorOverride2V2", "weatherFormat1", "weatherFormat2", "nextEventTitle", "nextEventStart", "dateCustomFormat", "tzName1", "tzName2", "owmApiKeyV2", "owmLocationOverrideV2"];
+    var strKeys = ["colorOverrideV3", "colorOverride2V3", "weatherFormat1V3", "weatherFormat2V3", "nextEventTitleV3", "nextEventStartV3", "dateCustomFormatV3", "tzName1V3", "tzName2V3", "owmApiKeyV3", "owmLocationOverrideV3"];
     var boolKeys = ["zeropadHour", "showTempUnit", "showSeconds", "graphXAxisLabels", "graphYAxisLabels", "showClockBg", "showDataBg", "alwaysShowSeconds", "limitBarHeight", "stressDynamicColor", "uvIndexClearSky"];
     if (numKeys.size() + strKeys.size() + boolKeys.size() != 85) { return false; }
     for (var i = 0; i < numKeys.size(); i++) {
@@ -275,6 +275,12 @@ function testGateStringSettingsSaveSafe(logger as Test.Logger) as Boolean {
     tm.resetNightMode();
     tm.update(0, 31, -1, 0, "", day, null);
     if (tm.colors.size() != 13 || tm.colors[1] != 0xec5800) { return false; }
+    // v1.0.17 strict alphaNumeric default: 78-char concatenated.
+    var packed = "000000ff6600000000000000ff6600000000cc5200e65c00000000cc5200cc5200cc5200cc5200";
+    tm.resetNightMode();
+    tm.update(0, 30, -1, 0, packed, "", null);
+    if (tm.colors.size() != 13 || tm.colors[1] != 0xff6600
+            || tm.colors[12] != 0xcc5200) { return false; }
     var comma = Segment34App.parseLocationOverride("37.66141,-122.41904");
     var space = Segment34App.parseLocationOverride("37.66141 -122.41904");
     if (comma == null || space == null) { return false; }
@@ -293,7 +299,7 @@ function testGateStringSettingsSaveSafe(logger as Test.Logger) as Boolean {
 (:test)
 function testGateBlankOwmKeyUnknownThenValidCurrent(logger as Test.Logger) as Boolean {
     var prevProvider = Application.Properties.getValue("weatherProvider");
-    var prevKey = Application.Properties.getValue("owmApiKeyV2");
+    var prevKey = Application.Properties.getValue("owmApiKeyV3");
     var keys = ["current_conditions", "hourly_forecast", "rain_forecast",
         "tomorrow_weather", "wx_error", "wx_last_update",
         "owm_forecast_last_update", "owm_tomorrow_last_update"];
@@ -301,7 +307,7 @@ function testGateBlankOwmKeyUnknownThenValidCurrent(logger as Test.Logger) as Bo
         Application.Storage.deleteValue(keys[i]);
     }
     Application.Properties.setValue("weatherProvider", 1);
-    Application.Properties.setValue("owmApiKeyV2", "");
+    Application.Properties.setValue("owmApiKeyV3", "");
     new Segment34ServiceDelegate().onTemporalEvent();
     var blankStored = Application.Storage.getValue("current_conditions");
     var blankWeather = new WeatherStorage().read();
@@ -315,7 +321,7 @@ function testGateBlankOwmKeyUnknownThenValidCurrent(logger as Test.Logger) as Bo
 
     Application.Storage.setValue("rain_forecast",
         [0, Time.now().value() + 13 * 3600, 80]);
-    Application.Properties.setValue("owmApiKeyV2",
+    Application.Properties.setValue("owmApiKeyV3",
         "0123456789abcdef0123456789abcdef");
     var svc = new OpenWeatherService();
     svc.fetchWeather(37.66141f, -122.41904f,
@@ -346,7 +352,7 @@ function testGateBlankOwmKeyUnknownThenValidCurrent(logger as Test.Logger) as Bo
     }
     Application.Properties.setValue("weatherProvider",
         prevProvider instanceof Number ? prevProvider as Number : 1);
-    Application.Properties.setValue("owmApiKeyV2",
+    Application.Properties.setValue("owmApiKeyV3",
         prevKey instanceof String ? prevKey as String : "");
     Background.deleteTemporalEvent();
     return blankStored == null && blankWeather.condition == null
@@ -363,7 +369,7 @@ function testGateBlankOwmKeyUnknownThenValidCurrent(logger as Test.Logger) as Bo
 (:test)
 function testGateWeatherErrorCodesAndDebugLog(logger as Test.Logger) as Boolean {
     var prevProvider = Application.Properties.getValue("weatherProvider");
-    var prevKey = Application.Properties.getValue("owmApiKeyV2");
+    var prevKey = Application.Properties.getValue("owmApiKeyV3");
         for (var code = 1; code <= 15; code++) {
         var line = WeatherError.display(code, 401);
         if (line.length() == 0 || line.length() > 17
@@ -377,13 +383,13 @@ function testGateWeatherErrorCodesAndDebugLog(logger as Test.Logger) as Boolean 
     var debugLine = WeatherError.display(4, 500);
         WeatherError.clear();
     Application.Properties.setValue("weatherProvider", 1);
-    Application.Properties.setValue("owmApiKeyV2", "");
+    Application.Properties.setValue("owmApiKeyV3", "");
     Application.Storage.deleteValue("current_conditions");
     var derived = WeatherError.display(1, 0);
     var derivedTmrw = WeatherError.display(9, 0);
     Application.Properties.setValue("weatherProvider",
         prevProvider instanceof Number ? prevProvider as Number : 1);
-    Application.Properties.setValue("owmApiKeyV2",
+    Application.Properties.setValue("owmApiKeyV3",
         prevKey instanceof String ? prevKey as String : "");
     return logged && debugLine.equals("E04 CUR 500")
         && Application.Storage.getValue("wx_error_code") == null
@@ -401,10 +407,10 @@ function testGateWeatherErrorCodesAndDebugLog(logger as Test.Logger) as Boolean 
 // simulator Properties.setValue bypasses the phone editor entirely.
 (:test)
 function testGateSettingsChangeMatrix(logger as Test.Logger) as Boolean {
-    var keys = ["weatherProvider", "owmApiKeyV2", "owmLocationOverrideV2",
-        "weatherLine1Shows", "weatherLine2Shows", "weatherFormat1",
-        "weatherFormat2", "colorTheme", "colorOverrideV2",
-        "colorOverride2V2", "owmRefreshInterval", "fontSize",
+    var keys = ["weatherProvider", "owmApiKeyV3", "owmLocationOverrideV3",
+        "weatherLine1Shows", "weatherLine2Shows", "weatherFormat1V3",
+        "weatherFormat2V3", "colorTheme", "colorOverrideV3",
+        "colorOverride2V3", "owmRefreshInterval", "fontSize",
         "sunriseFieldShows", "sunsetFieldShows"];
     var prev = {} as Dictionary;
     for (var i = 0; i < keys.size(); i++) {
@@ -422,15 +428,15 @@ function testGateSettingsChangeMatrix(logger as Test.Logger) as Boolean {
     var key = "0123456789abcdef0123456789abcdef";
     var colors = "000000 ff6600 000000 000000 ff6600 000000 cc5200 e65c00 000000 cc5200 cc5200 cc5200 cc5200";
     Application.Properties.setValue("weatherProvider", 1);
-    Application.Properties.setValue("owmApiKeyV2", key);
-    Application.Properties.setValue("owmLocationOverrideV2", "37.66141 -122.41904");
+    Application.Properties.setValue("owmApiKeyV3", key);
+    Application.Properties.setValue("owmLocationOverrideV3", "37.66141 -122.41904");
     Application.Properties.setValue("weatherLine1Shows", 79);
     Application.Properties.setValue("weatherLine2Shows", 77);
-    Application.Properties.setValue("weatherFormat1", "o, c");
-    Application.Properties.setValue("weatherFormat2", "p, x");
+    Application.Properties.setValue("weatherFormat1V3", "o, c");
+    Application.Properties.setValue("weatherFormat2V3", "p, x");
     Application.Properties.setValue("colorTheme", 31);
-    Application.Properties.setValue("colorOverrideV2", colors);
-    Application.Properties.setValue("colorOverride2V2", colors);
+    Application.Properties.setValue("colorOverrideV3", colors);
+    Application.Properties.setValue("colorOverride2V3", colors);
     Application.Properties.setValue("owmRefreshInterval", 900);
     Application.Properties.setValue("fontSize", 1);
     Application.Properties.setValue("sunriseFieldShows", 55);
@@ -439,8 +445,8 @@ function testGateSettingsChangeMatrix(logger as Test.Logger) as Boolean {
     Application.Storage.setValue("wx_last_update", 5000);
     getApp().onSettingsChanged();
     Background.deleteTemporalEvent();
-    var ok = (Application.Properties.getValue("owmApiKeyV2") as String).equals(key)
-        && (Application.Properties.getValue("owmLocationOverrideV2") as String)
+    var ok = (Application.Properties.getValue("owmApiKeyV3") as String).equals(key)
+        && (Application.Properties.getValue("owmLocationOverrideV3") as String)
             .equals("37.66141 -122.41904")
         && Application.Properties.getValue("weatherLine1Shows") == 79
         && Application.Properties.getValue("weatherLine2Shows") == 77
@@ -463,12 +469,12 @@ function testGateSettingsChangeMatrix(logger as Test.Logger) as Boolean {
 
     // Each weather change forces: key, location, lines, formats.
     var changes = [
-        ["owmApiKeyV2", "fedcba9876543210fedcba9876543210"],
-        ["owmLocationOverrideV2", "37.66141,-122.41904"],
+        ["owmApiKeyV3", "fedcba9876543210fedcba9876543210"],
+        ["owmLocationOverrideV3", "37.66141,-122.41904"],
         ["weatherLine1Shows", 60],
         ["weatherLine2Shows", 61],
-        ["weatherFormat1", "t"],
-        ["weatherFormat2", "c"]
+        ["weatherFormat1V3", "t"],
+        ["weatherFormat2V3", "c"]
     ] as Array;
     for (var i = 0; i < changes.size(); i++) {
         Application.Storage.setValue("wx_last_update", 5000);
@@ -487,7 +493,7 @@ function testGateSettingsChangeMatrix(logger as Test.Logger) as Boolean {
     getApp().onSettingsChanged();
     Background.deleteTemporalEvent();
     ok = ok && Application.Storage.getValue("current_conditions") == null
-        && (Application.Properties.getValue("owmApiKeyV2") as String).length() == 32;
+        && (Application.Properties.getValue("owmApiKeyV3") as String).length() == 32;
     Application.Properties.setValue("weatherProvider", 0);
     getApp().onSettingsChanged();
     Background.deleteTemporalEvent();
@@ -526,8 +532,8 @@ function testGateSettingsChangeMatrix(logger as Test.Logger) as Boolean {
 // onSettingsChanged, not blank/UNKNOWN at next fetch.
 (:test)
 function testGateSettingsSaveFailureOutcomes(logger as Test.Logger) as Boolean {
-    var keys = ["weatherProvider", "owmApiKeyV2", "owmLocationOverrideV2",
-        "colorOverrideV2", "owmRefreshInterval", "weatherLine1Shows"];
+    var keys = ["weatherProvider", "owmApiKeyV3", "owmLocationOverrideV3",
+        "colorOverrideV3", "owmRefreshInterval", "weatherLine1Shows"];
     var prev = {} as Dictionary;
     for (var i = 0; i < keys.size(); i++) {
         prev[keys[i]] = Application.Properties.getValue(keys[i]);
@@ -549,25 +555,25 @@ function testGateSettingsSaveFailureOutcomes(logger as Test.Logger) as Boolean {
     var outcomes = ["poison", "blank", "sync-fail", "partial"];
     for (var i = 0; i < outcomes.size(); i++) {
         Application.Properties.setValue("weatherProvider", 1);
-        Application.Properties.setValue("owmApiKeyV2", "");
-        Application.Properties.setValue("owmLocationOverrideV2", "");
-        Application.Properties.setValue("colorOverrideV2",
+        Application.Properties.setValue("owmApiKeyV3", "");
+        Application.Properties.setValue("owmLocationOverrideV3", "");
+        Application.Properties.setValue("colorOverrideV3",
             outcomes[i].equals("poison") ? hashColors : "");
         Application.Storage.deleteValue("wx_settings_signature");
         WeatherError.clear();
         getApp().onSettingsChanged();
         Background.deleteTemporalEvent();
         var e01 = Application.Storage.getValue("wx_error_code") == 1
-            && (Application.Properties.getValue("owmApiKeyV2") as String)
+            && (Application.Properties.getValue("owmApiKeyV3") as String)
                 .length() == 0;
         logger.debug("SETTINGS_FAIL " + outcomes[i] + " E01=" + e01);
         ok = ok && e01;
     }
 
     // Partial sync other way: key landed, location blank/invalid.
-    Application.Properties.setValue("owmApiKeyV2",
+    Application.Properties.setValue("owmApiKeyV3",
         "0123456789abcdef0123456789abcdef");
-    Application.Properties.setValue("owmLocationOverrideV2", "999,999");
+    Application.Properties.setValue("owmLocationOverrideV3", "999,999");
     Application.Storage.deleteValue("wx_settings_signature");
     WeatherError.clear();
     getApp().onSettingsChanged();
@@ -582,8 +588,8 @@ function testGateSettingsSaveFailureOutcomes(logger as Test.Logger) as Boolean {
     var accepted = false;
     try {
         Application.Properties.setValue("weatherProvider", "1");
-        Application.Properties.setValue("owmApiKeyV2", 42);
-        Application.Properties.setValue("owmLocationOverrideV2", 42);
+        Application.Properties.setValue("owmApiKeyV3", 42);
+        Application.Properties.setValue("owmLocationOverrideV3", 42);
         Application.Properties.setValue("owmRefreshInterval", "900");
         accepted = !(Application.Properties.getValue("weatherProvider")
             instanceof Number);

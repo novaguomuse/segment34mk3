@@ -45,7 +45,7 @@ SCENARIOS = {
         props=dict(topPartShows=2, histogramData=7, graphXAxisLabels=True, graphYAxisLabels=True,
                    alwaysShowSeconds=True, weatherProvider=1, nightColorTheme=1, nightThemeActivation=2,
                    dateFormat=1, icon1=7, icon2=5, rightBarShows=6, limitBarHeight=True,
-                   stressDynamicColor=True, weatherFormat1="t f h w g p x", weatherFormat2="c, s l u m r n o",
+                   stressDynamicColor=True, weatherFormat1V3="t f h w g p x", weatherFormat2V3="c, s l u m r n o",
                    fieldLayout=9, leftValueShows=58, middleValueShows=29, rightValueShows=15,
                    fourthValueShows=43, bottomFieldShows=100)),
     "amoled-default": dict(device="fenix847mm", props={}),

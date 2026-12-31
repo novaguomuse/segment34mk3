@@ -82,14 +82,14 @@ class Segment34App extends Application.AppBase {
     hidden function currentWeatherSignature() as String {
         return weatherSettingsSignature(
             safeNumber(Application.Properties.getValue("weatherProvider"), 0),
-            safeString(Application.Properties.getValue("owmApiKeyV2")),
-            safeString(Application.Properties.getValue("owmLocationOverrideV2")),
+            safeString(Application.Properties.getValue("owmApiKeyV3")),
+            safeString(Application.Properties.getValue("owmLocationOverrideV3")),
             safeNumber(Application.Properties.getValue("weatherLine1Shows"), -2),
             safeNumber(Application.Properties.getValue("weatherLine2Shows"), -2),
             safeNumber(Application.Properties.getValue("dateFieldShows"), -2),
             safeNumber(Application.Properties.getValue("aodFieldShows"), -2),
-            safeString(Application.Properties.getValue("weatherFormat1")),
-            safeString(Application.Properties.getValue("weatherFormat2")));
+            safeString(Application.Properties.getValue("weatherFormat1V3")),
+            safeString(Application.Properties.getValue("weatherFormat2V3")));
     }
 
     function onSettingsChanged() as Void {

@@ -31,6 +31,10 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
+### v1.0.17 (pending)
+- Strict alphaNumeric settings defaults: every string default is [A-Za-z0-9] only (custom colors concatenated 78 chars, formats/date/tz without space or comma), fresh V3 property IDs for all 11 string settings. v1.0.16 device whole-form save failure (provider reverts, key blank after reinstall) replicated in gate strict-editor model.
+- Theme parser accepts concatenated, spaced, and #-prefixed color strings.
+
 ### v1.0.16
 - Settings-save error simulation in the mandatory gate: editor/sync/SET model against the compiled schema (whole-form poison, blank readback, sync failure, partial sync, corrupted SET types, invalid values, save/reopen), plus settings-change matrix and save-failure outcome unit tests. Simulator property writes bypass the phone editor, so this layer was previously untested.
 - Blank OWM key surfaces E01 immediately on settings save; corrupted refresh-interval type/value falls back to 15 minutes instead of crashing the background delegate.

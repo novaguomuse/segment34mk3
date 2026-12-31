@@ -159,9 +159,9 @@ class RainForecast {
         if (dateLine == 77) { return true; }
         var aodLine = Application.Properties.getValue("aodFieldShows") as Number;
         if (aodLine == 77) { return true; }
-        var f1 = Application.Properties.getValue("weatherFormat1") as String?;
+        var f1 = Application.Properties.getValue("weatherFormat1V3") as String?;
         if (f1 != null && f1.find("x") != null) { return true; }
-        var f2 = Application.Properties.getValue("weatherFormat2") as String?;
+        var f2 = Application.Properties.getValue("weatherFormat2V3") as String?;
         return (f2 != null && f2.find("x") != null);
     }
 }

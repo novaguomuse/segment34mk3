@@ -82,7 +82,7 @@ seed = '''
                 [dayStart, 17, 10, 0, 0, 0]);
         } else if (idx == 8) { // blank OWM key, no stored weather: E01 both lines
             Application.Properties.setValue("weatherProvider", 1);
-            Application.Properties.setValue("owmApiKeyV2", "");
+            Application.Properties.setValue("owmApiKeyV3", "");
             Application.Storage.deleteValue("current_conditions");
             Application.Storage.deleteValue("tomorrow_weather");
             Application.Storage.deleteValue("rain_forecast");

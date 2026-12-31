@@ -71,11 +71,11 @@
         </settingConfig>
     </setting>
 
-    <setting propertyKey="@Properties.colorOverrideV2" title="@Strings.settings_custom_colors_read">
+    <setting propertyKey="@Properties.colorOverrideV3" title="@Strings.settings_custom_colors_read">
         <settingConfig type="alphaNumeric" maxLength="120" errorMessage="@Strings.settings_enter_13_values" />
     </setting>
 
-    <setting propertyKey="@Properties.colorOverride2V2" title="@Strings.settings_custom_colors2_read">
+    <setting propertyKey="@Properties.colorOverride2V3" title="@Strings.settings_custom_colors2_read">
         <settingConfig type="alphaNumeric" maxLength="120" errorMessage="@Strings.settings_enter_13_values" />
     </setting>
 
@@ -342,11 +342,11 @@
         </settingConfig>
     </setting>
 
-    <setting propertyKey="@Properties.owmApiKeyV2" title="@Strings.settings_owm_api_key">
+    <setting propertyKey="@Properties.owmApiKeyV3" title="@Strings.settings_owm_api_key">
         <settingConfig type="alphaNumeric" maxLength="64" />
     </setting>
 
-    <setting propertyKey="@Properties.owmLocationOverrideV2" title="@Strings.settings_owm_location_override">
+    <setting propertyKey="@Properties.owmLocationOverrideV3" title="@Strings.settings_owm_location_override">
         <settingConfig type="alphaNumeric" maxLength="32" />
     </setting>
 
@@ -413,19 +413,19 @@
         </settingConfig>
     </setting>
 
-    <setting propertyKey="@Properties.weatherFormat1" title="@Strings.settings_weather_format_1">
+    <setting propertyKey="@Properties.weatherFormat1V3" title="@Strings.settings_weather_format_1">
         <settingConfig type="alphaNumeric" maxLength="32" />
     </setting>
 
-    <setting propertyKey="@Properties.weatherFormat2" title="@Strings.settings_weather_format_2">
+    <setting propertyKey="@Properties.weatherFormat2V3" title="@Strings.settings_weather_format_2">
         <settingConfig type="alphaNumeric" maxLength="32" />
     </setting>
 
-    <setting propertyKey="@Properties.nextEventTitle" title="@Strings.settings_next_event_title">
+    <setting propertyKey="@Properties.nextEventTitleV3" title="@Strings.settings_next_event_title">
         <settingConfig type="alphaNumeric" maxLength="64" />
     </setting>
 
-    <setting propertyKey="@Properties.nextEventStart" title="@Strings.settings_next_event_start">
+    <setting propertyKey="@Properties.nextEventStartV3" title="@Strings.settings_next_event_start">
         <settingConfig type="alphaNumeric" maxLength="32" />
     </setting>
 
@@ -1305,11 +1305,11 @@
         </settingConfig>
     </setting>
 
-    <setting propertyKey="@Properties.dateCustomFormat" title="@Strings.settings_date_custom_format">
+    <setting propertyKey="@Properties.dateCustomFormatV3" title="@Strings.settings_date_custom_format">
         <settingConfig type="alphaNumeric" maxLength="32" />
     </setting>
 
-    <setting propertyKey="@Properties.tzName1" title="@Strings.settings_alternative_timezone_1_label">
+    <setting propertyKey="@Properties.tzName1V3" title="@Strings.settings_alternative_timezone_1_label">
         <settingConfig type="alphaNumeric" maxLength="16" />
     </setting>
 
@@ -1356,7 +1356,7 @@
         </settingConfig>
     </setting>
 
-    <setting propertyKey="@Properties.tzName2" title="@Strings.settings_alternative_timezone_2_label">
+    <setting propertyKey="@Properties.tzName2V3" title="@Strings.settings_alternative_timezone_2_label">
         <settingConfig type="alphaNumeric" maxLength="16" />
     </setting>
 

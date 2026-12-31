@@ -78,6 +78,9 @@ function testOwmTemperaturesAreRounded(logger as Test.Logger) as Boolean {
     // Mark current/forecast not due first: a fresh service defaults
     // forecast-due, so onCurrentResponse would chain into a live
     // forecast web request from the unit test.
+    Application.Storage.deleteValue("rain_forecast");
+    Application.Storage.setValue("owm_transition_forecast_attempt",
+        Toybox.Time.now().value());
     svc.fetchWeather(0.0f, 0.0f, "", false, false, false);
     svc.onCurrentResponse(200, { "main" => { "temp" => 21.9f }, "weather" => [{ "id" => 800 }] });
     svc.onForecastResponse(200, { "list" => [
@@ -96,14 +99,14 @@ function testOwmTemperaturesAreRounded(logger as Test.Logger) as Boolean {
 (:test)
 function testOwmRainChanceIsRounded(logger as Test.Logger) as Boolean {
     // As Floats, 0.53 and 0.59 times 100 come out just under 53 and 59
-    var format = Application.Properties.getValue("weatherFormat1") as String;
-    Application.Properties.setValue("weatherFormat1", "x"); // so that "rain in X hours" is worked out too
+    var format = Application.Properties.getValue("weatherFormat1V3") as String;
+    Application.Properties.setValue("weatherFormat1V3", "x"); // so that "rain in X hours" is worked out too
     new OpenWeatherService().onForecastResponse(200, { "list" => [
         { "dt" => 1000, "pop" => 0.0f },
         { "dt" => 2000, "pop" => 0.53f },
         { "dt" => 3000, "pop" => 0.59f }
     ] });
-    Application.Properties.setValue("weatherFormat1", format);
+    Application.Properties.setValue("weatherFormat1V3", format);
     var hf = Application.Storage.getValue("hourly_forecast") as Array;
     var rain = Application.Storage.getValue("rain_forecast") as Array;
     var ok = (hf[1] as Dictionary)["precipitationChance"] == 53

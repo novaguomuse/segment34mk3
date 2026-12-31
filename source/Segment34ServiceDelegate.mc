@@ -35,7 +35,7 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
         // OWM requires an API key; Open-Meteo does not.
         var apiKey = "" as String;
         if (weatherProvider == 1) {
-            var keyRaw = Application.Properties.getValue("owmApiKeyV2");
+            var keyRaw = Application.Properties.getValue("owmApiKeyV3");
             apiKey = keyRaw instanceof String ? keyRaw as String : "";
             if (apiKey.length() == 0) { WeatherError.set(1, 0); Background.registerForTemporalEvent(new Time.Moment(Time.now().value() + 900)); return; }
         }
@@ -46,7 +46,7 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
         var lon = 0.0f;
         var hasLocation = false;
 
-        var locRaw = Application.Properties.getValue("owmLocationOverrideV2");
+        var locRaw = Application.Properties.getValue("owmLocationOverrideV3");
         var locationOverride = locRaw instanceof String ? locRaw as String : "";
         var parsedLoc = Segment34App.parseLocationOverride(locationOverride);
         if (parsedLoc != null) {

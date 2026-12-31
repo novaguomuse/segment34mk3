@@ -47,15 +47,15 @@ python3 -c "import re; s=open('manifest.xml').read(); s=re.sub(r'\s*<iq:product 
 grep -E '^project\.|^fr970\.' monkey.jungle > monkey-fr970.jungle
 J -o out/beta.iq -f monkey-fr970.jungle -y "$KEY" -e -w -r >>../build.log 2>&1 \
   || { tail -20 ../build.log; fail "beta iq export"; }
-python3 - <<'PYEOF' || fail "owmApiKeyV2 settings schema"
+python3 - <<'PYEOF' || fail "owmApiKeyV3 settings schema"
 import json
 d=json.load(open('out/fixed-settings.json'))
-m=[x for x in d['settings'] if x.get('key')=='owmApiKeyV2']
+m=[x for x in d['settings'] if x.get('key')=='owmApiKeyV3']
 assert len(m)==1, m
 x=m[0]
 assert x['valueType']=='string' and x['configType']=='alphaNumeric', x
 assert x['defaultValue']=='' and x['configRequired']==False, x
-print('owmApiKeyV2 schema ok: string alphaNumeric default blank')
+print('owmApiKeyV3 schema ok: string alphaNumeric default blank')
 import collections
 assert len(d['settings']) == 85, len(d['settings'])
 assert len({x['key'] for x in d['settings']}) == 85
@@ -72,15 +72,15 @@ print('settings schema ok: 85 unique, 62 list, 11 alphaNumeric, 11 boolean, 1 nu
 # v1.0.14: string settings save poison check. Every alphaNumeric field
 # needs explicit maxLength covering its default, and defaults must not
 # contain characters alphaNumeric editors reject ('#', '\\', '<', '>',
-# '&', '%', '+'): one invalid field can reject the whole form save,
-# reverting OWM key/location. Comma/space kept (upstream defaults had
-# them and saved).
+# '&', '%', '+', space, comma): strict alphaNumeric editor model.
+# v1.0.16 device: provider reverted + key blank after reinstall,
+# whole-form reject symptom; defaults must be [A-Za-z0-9] only.
 import re
 for x in d['settings']:
     if x['configType'] != 'alphaNumeric': continue
     assert x['configMaxLength'], (x['key'], 'missing maxLength')
     assert len(x['defaultValue']) <= x['configMaxLength'], x['key']
-    assert re.fullmatch(r'[A-Za-z0-9 ,]*', x['defaultValue']), (x['key'], x['defaultValue'])
+    assert re.fullmatch(r'[A-Za-z0-9]*', x['defaultValue']), (x['key'], x['defaultValue'])
 print('string defaults save-safe: maxLength explicit, no rejected chars')
 PYEOF
 # Settings editor/save/sync failure simulation. Simulator

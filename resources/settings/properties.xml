@@ -2,8 +2,8 @@
     <property id="colorTheme" type="number">8</property>
     <property id="nightColorTheme" type="number">-1</property>
     <property id="nightThemeActivation" type="number">0</property>
-    <property id="colorOverrideV2" type="string">000000 ff6600 000000 000000 ff6600 000000 cc5200 e65c00 000000 cc5200 cc5200 cc5200 cc5200</property>
-    <property id="colorOverride2V2" type="string">000000 ec5800 000000 000000 dbeafe 000000 3a86ff dbeafe 000000 3a86ff 3a86ff 3a86ff dbeafe</property>
+    <property id="colorOverrideV3" type="string">000000ff6600000000000000ff6600000000cc5200e65c00000000cc5200cc5200cc5200cc5200</property>
+    <property id="colorOverride2V3" type="string">000000ec5800000000000000dbeafe0000003a86ffdbeafe0000003a86ff3a86ff3a86ffdbeafe</property>
     <property id="hourFormat" type="number">0</property>
     <property id="zeropadHour" type="boolean">true</property>
     <property id="timeSeparator" type="number">4</property>
@@ -35,10 +35,10 @@
     <property id="batteryVariant" type="number">-1</property>
     <property id="weatherLine1Shows" type="number">60</property>
     <property id="weatherLine2Shows" type="number">61</property>
-    <property id="weatherFormat1" type="string">t w p</property>
-    <property id="weatherFormat2" type="string">c</property>
-    <property id="nextEventTitle" type="string"></property>
-    <property id="nextEventStart" type="string"></property>
+    <property id="weatherFormat1V3" type="string">oc</property>
+    <property id="weatherFormat2V3" type="string">px</property>
+    <property id="nextEventTitleV3" type="string"></property>
+    <property id="nextEventStartV3" type="string"></property>
     <property id="fieldLayout" type="number">0</property>
     <property id="leftValueShows" type="number">5</property>
     <property id="middleValueShows" type="number">9</property>
@@ -60,14 +60,14 @@
     <property id="bottomFieldAlignment" type="number">2</property>
     <property id="bottomFieldLabelAlignment" type="number">0</property>
     <property id="dateFormat" type="number">0</property>
-    <property id="dateCustomFormat" type="string">o, d n</property>
+    <property id="dateCustomFormatV3" type="string">ond</property>
     <property id="smallFontVariant" type="number">2</property>
     <property id="bottomFontVariant" type="number">2</property>
     <property id="hemisphere" type="number">0</property>
     <property id="tzOffset1" type="number">0</property>
     <property id="tzOffset2" type="number">0</property>
-    <property id="tzName1" type="string">UTC TIME</property>
-    <property id="tzName2" type="string">TZ2</property>
+    <property id="tzName1V3" type="string">UTCTIME</property>
+    <property id="tzName2V3" type="string">TZ2</property>
     <property id="tzHourFormat" type="number">0</property>
     <property id="icon1" type="number">1</property>
     <property id="icon2" type="number">2</property>
@@ -80,8 +80,8 @@
     <property id="labelVisibility" type="number">0</property>
     <property id="stressDynamicColor" type="boolean">false</property>
     <property id="weatherProvider" type="number">0</property>
-    <property id="owmApiKeyV2" type="string"></property>
-    <property id="owmLocationOverrideV2" type="string"></property>
+    <property id="owmApiKeyV3" type="string"></property>
+    <property id="owmLocationOverrideV3" type="string"></property>
     <property id="owmRefreshInterval" type="number">7200</property>
     <property id="uvIndexClearSky" type="boolean">true</property>
 </properties>

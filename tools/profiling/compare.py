@@ -41,11 +41,11 @@ def rand_props(rng):
         elif kind == "boolean":
             p[key] = rng.random() < 0.5
     fmt = lambda: "".join(rng.choice("twpcfhgrumlsnox t w, %c") for _ in range(rng.randint(0, 10)))
-    p["weatherFormat1"], p["weatherFormat2"] = fmt(), fmt()
-    p["dateCustomFormat"] = "".join(rng.choice("abdmyYwWDMHj /-.") for _ in range(rng.randint(0, 9)))
+    p["weatherFormat1V3"], p["weatherFormat2V3"] = fmt(), fmt()
+    p["dateCustomFormatV3"] = "".join(rng.choice("abdmyYwWDMHj /-.") for _ in range(rng.randint(0, 9)))
     p["colorOverride"] = rng.choice(["", THEME])
     p["colorOverride2"] = rng.choice(["", THEME])
-    p["tzName1"], p["tzName2"] = rng.choice(["", "nyc"]), rng.choice(["", "tok"])
+    p["tzName1V3"], p["tzName2V3"] = rng.choice(["", "nyc"]), rng.choice(["", "tok"])
     p["weekOffset"] = rng.randint(-1, 1)
     p["owmApiKey"] = rng.choice(["", "k"])
     # Make the expensive graph paths common.
