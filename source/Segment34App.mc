@@ -80,8 +80,8 @@ class Segment34App extends Application.AppBase {
     }
 
     hidden function currentWeatherSignature() as String {
-        var provider = safeNumber(
-            Application.Properties.getValue("weatherProvider"), 0);
+        var provider = ProviderService.normalize(safeNumber(
+            Application.Properties.getValue("weatherProvider"), 0));
         return weatherSettingsSignature(
             provider,
             safeString(Application.Properties.getValue(
@@ -139,7 +139,7 @@ class Segment34App extends Application.AppBase {
             "wx_settings_signature") as String?;
         Application.Storage.setValue("wx_settings_signature", signature);
         if (previous != null && signatureProvider(previous)
-                != safeNumber(Application.Properties.getValue("weatherProvider"), 0)) {
+                != ProviderService.normalize(safeNumber(Application.Properties.getValue("weatherProvider"), 0))) {
             clearProviderWeatherStorage();
         }
         if (previous == null || !(previous as String).equals(signature)) {
@@ -150,8 +150,8 @@ class Segment34App extends Application.AppBase {
             scheduleEarliestFetch();
             // Blank key after a save: E01 now, not at next fetch.
             // Signature hash:length is 0:0 exactly when key blank.
-            var prov = safeNumber(
-                Application.Properties.getValue("weatherProvider"), 0);
+            var prov = ProviderService.normalize(safeNumber(
+                Application.Properties.getValue("weatherProvider"), 0));
             if (ProviderService.needsKey(prov)
                     && signature.find(prov.toString() + "|0:0|") == 0) {
                 WeatherError.set(1, 0);
@@ -180,7 +180,7 @@ class Segment34App extends Application.AppBase {
     }
 
     hidden function scheduleEarliestFetch() as Void {
-        var provider = safeNumber(Application.Properties.getValue("weatherProvider"), 0);
+        var provider = ProviderService.normalize(safeNumber(Application.Properties.getValue("weatherProvider"), 0));
         if (provider < 1 || provider > 6) {
             Background.deleteTemporalEvent();
             return;
@@ -204,7 +204,7 @@ class Segment34App extends Application.AppBase {
     }
 
     function updateTemporalEvent() as Void {
-        var provider = safeNumber(Application.Properties.getValue("weatherProvider"), 0);
+        var provider = ProviderService.normalize(safeNumber(Application.Properties.getValue("weatherProvider"), 0));
         if (provider == 1) {
             var now = Time.now().value();
             var lastCurrent = Application.Storage.getValue("wx_last_update") as Number?;

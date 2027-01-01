@@ -127,7 +127,7 @@ def check(name, cond, detail=''):
 def main(path):
     d = json.load(open(path))
     schema = {x['key']: x for x in d['settings']}
-    assert len(schema) == 85, len(schema)
+    assert len(schema) == 84, len(schema)
 
     # Schema/defaults cannot poison their own form.
     for k, x in schema.items():
@@ -223,7 +223,7 @@ def main(path):
         ('weatherLine2Shows', 999), ('owmRefreshInterval', 0),
         ('owmRefreshInterval', -900), ('owmApiKeyV3', 'k' * 65),
         ('owmApiKeyV3', 'abc#def'),
-        ('weatherApiKeyV1', 'k' * 65), ('pirateApiKeyV1', 'abc#def'), ('weatherFormat1V3', 'o<c'),
+        ('pirateApiKeyV1', 'abc#def'), ('weatherFormat1V3', 'o<c'),
         ('colorOverrideV3', COLORS_HASH),
         ('owmLocationOverrideV3', 'x' * 33),
     ]
@@ -237,7 +237,7 @@ def main(path):
     # 11. Changing every category in one save, reopen exact.
     edits = {
         'weatherProvider': 6, 'owmApiKeyV3': KEY,
-        'weatherApiKeyV1': KEY, 'pirateApiKeyV1': KEY,
+        'pirateApiKeyV1': KEY,
         'weatherLine1Shows': 79, 'weatherLine2Shows': 77,
         'colorTheme': 31, 'nightColorTheme': 30,
         'colorOverrideV3': COLORS, 'colorOverride2V3': COLORS,
@@ -268,7 +268,7 @@ def main(path):
 
     # 14. Alt providers/keys save-reopen, selection preserved blank key.
     for prov, key_id in ((3, None), (4, None),
-                         (5, 'weatherApiKeyV1'), (6, 'pirateApiKeyV1')):
+                         (6, 'pirateApiKeyV1')):
         ed = Editor(schema, base)
         edits = {'weatherProvider': prov}
         if key_id: edits[key_id] = KEY

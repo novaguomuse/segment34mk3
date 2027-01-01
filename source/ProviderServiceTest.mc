@@ -4,9 +4,11 @@ import Toybox.Test;
 (:test)
 function testProviderKeysAndInterval(logger as Test.Logger) as Boolean {
     return ProviderService.needsKey(1) && !ProviderService.needsKey(3)
-        && !ProviderService.needsKey(4) && ProviderService.needsKey(5)
+        && !ProviderService.needsKey(4) && !ProviderService.needsKey(5)
         && ProviderService.needsKey(6)
-        && ProviderService.keyProperty(5).equals("weatherApiKeyV1")
+        && ProviderService.normalize(5) == 1
+        && ProviderService.normalize(6) == 6
+        && ProviderService.normalize(99) == 0
         && ProviderService.keyProperty(6).equals("pirateApiKeyV1")
         && ProviderService.interval(3) >= 3600;
 }
@@ -37,20 +39,6 @@ function testProviderNwsParse(logger as Test.Logger) as Boolean {
         && ((entries[0] as Array)[1] as Number) == 0
         && ((entries[1] as Array)[1] as Number) == 1
         && ((entries[0] as Array)[4] as Number) == 6;
-}
-
-(:test)
-function testProviderWeatherApiParse(logger as Test.Logger) as Boolean {
-    var entries = [] as Array;
-    var svc = new ProviderService();
-    ProviderService.parseText(5,
-        "{\"current\":{\"temp_c\":10.0,\"feelslike_c\":9.0,\"humidity\":80,\"wind_kph\":18,\"wind_degree\":90,\"precip_mm\":0,\"uv\":1,\"condition\":{\"code\":1009}},"
-        + "\"forecast\":{\"forecastday\":[{\"date_epoch\":1798761600,\"hour\":[{\"time_epoch\":1798790400,\"temp_c\":10.0,\"chance_of_rain\":10,\"precip_mm\":0,\"condition\":{\"code\":1009}},"
-        + "{\"time_epoch\":1798794000,\"temp_c\":11.0,\"chance_of_rain\":90,\"precip_mm\":1.2,\"condition\":{\"code\":1183}}]}]}}",
-        1798790000, entries, svc);
-    return entries.size() == 2
-        && ((entries[0] as Array)[1] as Number) == 0
-        && ((entries[1] as Array)[1] as Number) == 1;
 }
 
 (:test)

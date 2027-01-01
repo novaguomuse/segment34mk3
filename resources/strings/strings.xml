@@ -538,9 +538,7 @@
     <string id="settings_owm_api_key" scope="settings">OWM API key</string>
     <string id="settings_met_norway" scope="settings">MET Norway (no API key)</string>
     <string id="settings_nws" scope="settings">NWS (US only, no API key)</string>
-    <string id="settings_weatherapi" scope="settings">WeatherAPI.com (own API key)</string>
     <string id="settings_pirate" scope="settings">Pirate Weather (own API key)</string>
-    <string id="settings_weatherapi_key" scope="settings">WeatherAPI.com API key</string>
     <string id="settings_pirate_key" scope="settings">Pirate Weather API key</string>
     <string id="settings_owm_location_override" scope="settings">Location override (lat,lon e.g. 51.5,-0.1 — leave empty to use Garmin location)</string>
     <string id="settings_owm_refresh_interval" scope="settings">Weather refresh interval</string>

@@ -224,9 +224,9 @@ function testGateOwmApiKeyPropertyRoundtrip(logger as Test.Logger) as Boolean {
 (:test)
 function testGateAllPropertiesRoundtrip(logger as Test.Logger) as Boolean {
     var numKeys = ["colorTheme", "nightColorTheme", "nightThemeActivation", "hourFormat", "timeSeparator", "tempUnit", "distanceUnit", "windUnit", "precipAmountUnit", "pressureUnit", "notificationCountShows", "secondsShows", "topPartShows", "sunriseFieldShows", "sunsetFieldShows", "histogramData", "histogramSize", "graphStyle", "clockOutlineStyle", "clockGradientOverlay", "clockFont", "fontSize", "updateFreq", "batteryVariant", "weatherLine1Shows", "weatherLine2Shows", "fieldLayout", "leftValueShows", "middleValueShows", "rightValueShows", "fourthValueShows", "bottomFieldShows", "bottomField2Shows", "bottomGraphStyle", "aodStyle", "aodFieldShows", "aodRightFieldShows", "dateFieldShows", "leftBarShows", "rightBarShows", "sideBarWidth", "aodAlignment", "dateAlignment", "bottomFieldAlignment", "bottomFieldLabelAlignment", "dateFormat", "smallFontVariant", "bottomFontVariant", "hemisphere", "tzOffset1", "tzOffset2", "tzHourFormat", "icon1", "icon2", "weekOffset", "pressToOpenTop", "pressToOpenMiddle", "pressToOpenBottomLeft", "pressToOpenBottomCenter", "pressToOpenBottomRight", "labelVisibility", "weatherProvider", "owmRefreshInterval"];
-    var strKeys = ["colorOverrideV3", "colorOverride2V3", "weatherFormat1V3", "weatherFormat2V3", "dateCustomFormatV3", "tzName1V3", "tzName2V3", "owmApiKeyV3", "owmLocationOverrideV3", "weatherApiKeyV1", "pirateApiKeyV1"];
+    var strKeys = ["colorOverrideV3", "colorOverride2V3", "weatherFormat1V3", "weatherFormat2V3", "dateCustomFormatV3", "tzName1V3", "tzName2V3", "owmApiKeyV3", "owmLocationOverrideV3", "pirateApiKeyV1"];
     var boolKeys = ["zeropadHour", "showTempUnit", "showSeconds", "graphXAxisLabels", "graphYAxisLabels", "showClockBg", "showDataBg", "alwaysShowSeconds", "limitBarHeight", "stressDynamicColor", "uvIndexClearSky"];
-    if (numKeys.size() + strKeys.size() + boolKeys.size() != 85) { return false; }
+    if (numKeys.size() + strKeys.size() + boolKeys.size() != 84) { return false; }
     for (var i = 0; i < numKeys.size(); i++) {
         var prev = Application.Properties.getValue(numKeys[i]);
         Application.Properties.setValue(numKeys[i], 4242 + i);

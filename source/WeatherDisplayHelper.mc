@@ -400,6 +400,13 @@ class WeatherDisplayHelper {
                 suffix = ((kind == 1) ? " DRY " : " RAIN ") + dur;
             }
         }
+        // Legit no-transition coverage proves a forecast succeeded;
+        // stale forecast E05/E06 must not override it (Jan 1 device
+        // OVERCAST E05 with TMRW CLEAR). Other root errors still show.
+        if (suffix.length() == 0 && legitNoTransition
+                && (errorCode == 5 || errorCode == 6)) {
+            errorCode = 0;
+        }
         if (suffix.length() == 0
                 && (errorCode != 0 || !legitNoTransition)) {
             var code = (errorCode >= 1 && errorCode <= 15) ? errorCode : 5;

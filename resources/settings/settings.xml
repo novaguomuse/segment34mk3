@@ -341,16 +341,11 @@
             <listEntry value="2">@Strings.settings_open_meteo</listEntry>
             <listEntry value="3">@Strings.settings_met_norway</listEntry>
             <listEntry value="4">@Strings.settings_nws</listEntry>
-            <listEntry value="5">@Strings.settings_weatherapi</listEntry>
             <listEntry value="6">@Strings.settings_pirate</listEntry>
         </settingConfig>
     </setting>
 
     <setting propertyKey="@Properties.owmApiKeyV3" title="@Strings.settings_owm_api_key">
-        <settingConfig type="alphaNumeric" maxLength="64" />
-    </setting>
-
-    <setting propertyKey="@Properties.weatherApiKeyV1" title="@Strings.settings_weatherapi_key">
         <settingConfig type="alphaNumeric" maxLength="64" />
     </setting>
 

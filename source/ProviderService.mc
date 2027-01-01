@@ -6,7 +6,8 @@ import Toybox.Math;
 import Toybox.System;
 import Toybox.Time;
 
-// Providers 3 MET, 4 NWS, 5 WeatherAPI, 6 Pirate. TEXT_PLAIN
+// Providers 3 MET, 4 NWS, 6 Pirate (5 WeatherAPI removed
+// Jan 1 2027, migrates to OWM). TEXT_PLAIN
 // scanning only: full JSON dictionaries for these payloads exceed
 // fr970 background response memory (-403). Range chunks where the
 // server honors them; entries normalized compact
@@ -24,13 +25,18 @@ class ProviderService {
 
     function initialize() {}
 
+    // Removed provider 5 (WeatherAPI) migrates to OWM default;
+    // unknown values to Garmin 0. Never trap on a stale selection.
+    static function normalize(p as Number) as Number {
+        if (p == 5) { return 1; }
+        return (p >= 0 && p <= 6) ? p : 0;
+    }
     static function keyProperty(p as Number) as String {
-        if (p == 5) { return "weatherApiKeyV1"; }
         if (p == 6) { return "pirateApiKeyV1"; }
         return "owmApiKeyV3";
     }
     static function needsKey(p as Number) as Boolean {
-        return p == 1 || p == 5 || p == 6;
+        return p == 1 || p == 6;
     }
     static function interval(p as Number) as Number {
         var c = FetchPolicy.configuredInterval();
@@ -51,8 +57,8 @@ class ProviderService {
         var h = { "User-Agent" =>
             "Segment34PersonalBeta/1.0 novaguomuse@gmail.com" } as Dictionary;
         if (range) {
-            h["Range"] = "bytes=" + (_chunk * 8192).toString()
-                + "-" + ((_chunk + 1) * 8192 - 1).toString();
+            h["Range"] = "bytes=" + (_chunk * 4096).toString()
+                + "-" + ((_chunk + 1) * 4096 - 1).toString();
         }
         return h;
     }
@@ -72,17 +78,11 @@ class ProviderService {
               "https://api.met.no/weatherapi/locationforecast/2.0/compact",
               { "lat" => coord(_lat), "lon" => coord(_lon) } as Dictionary,
               true);
-        } else if (_p == 5) {
-            requestText("https://api.weatherapi.com/v1/forecast.json",
-              { "key" => _key,
-                "q" => coord(_lat) + "," + coord(_lon),
-                "days" => 2, "aqi" => "no", "alerts" => "no" } as Dictionary,
-              true);
         } else {
             // Key in URL path per Pirate API; never log URL.
             requestText("https://api.pirateweather.net/forecast/"
               + _key + "/" + coord(_lat) + "," + coord(_lon),
-              { "exclude" => "minutely,alerts", "units" => "si" }
+              { "exclude" => "minutely,daily,alerts,flags", "units" => "si" }
                 as Dictionary, true);
         }
     }
@@ -150,7 +150,7 @@ class ProviderService {
         var covered = _entries.size() > 0
             && ((_entries[_entries.size() - 1] as Array)[0] as Number)
                 >= needUntil;
-        if (code == 206 && !covered && _chunk < 5) {
+        if (code == 206 && !covered && _chunk < 11) {
             _chunk++;
             fetchChunk();
             return;
@@ -404,21 +404,6 @@ class ProviderService {
         if (s.equals("wind")) { return 801; }
         return 803;
     }
-    static function waWind(t as String, a as Number, b as Number) as Number {
-        var w = numX10(t, "wind_kph", a, b);
-        return w < 0 ? -1 : w * 10 / 36;
-    }
-    static function waId(code as Number) as Number {
-        if (code == 1000) { return 800; }
-        if (code == 1003) { return 801; }
-        if (code == 1006) { return 803; }
-        if (code == 1009) { return 804; }
-        if (code == 1030 || code == 1135 || code == 1147) { return 741; }
-        if (code >= 1273) { return 211; }
-        if ((code >= 1204 && code <= 1237) || code >= 1255) { return 601; }
-        if (code >= 1063) { return 501; }
-        return 803;
-    }
     static function nwsId(s as String, pop as Number) as Number {
         var t = s.toLower();
         var wetWord = t.find("rain") != null || t.find("shower") != null
@@ -523,40 +508,6 @@ class ProviderService {
                     }
                 }
                 pos2 += 11;
-            }
-        } else if (p == 5) {
-            if (svc != null) {
-                var cp = findFrom(text, "\"current\"", 0);
-                if (cp >= 0) {
-                    var temp3 = numX10(text, "temp_c", cp, end);
-                    if (temp3 != -999999) {
-                        (svc as ProviderService).setCurrent(currentDict(
-                            waId(num(text, "code", cp, end)), temp3,
-                            numX10(text, "feelslike_c", cp, end),
-                            num(text, "humidity", cp, end),
-                            waWind(text, cp, end),
-                            num(text, "wind_degree", cp, end),
-                            numX10(text, "precip_mm", cp, end),
-                            numX10(text, "uv", cp, end), now));
-                    }
-                }
-            }
-            var pos3 = 0;
-            while (true) {
-                pos3 = findFrom(text, "\"time_epoch\"", pos3);
-                if (pos3 < 0) { break; }
-                var next3 = findFrom(text, "\"time_epoch\"", pos3 + 12);
-                var seg3 = next3 < 0 ? end : next3;
-                var epoch3 = num(text, "time_epoch", pos3, seg3);
-                var temp4 = numX10(text, "temp_c", pos3, seg3);
-                if (epoch3 > 0 && temp4 != -999999) {
-                    addEntry(entries, entry(epoch3,
-                        waId(num(text, "code", pos3, seg3)),
-                        num(text, "chance_of_rain", pos3, seg3),
-                        numX10(text, "precip_mm", pos3, seg3),
-                        (temp4 + 5) / 10));
-                }
-                pos3 += 12;
             }
         } else {
             if (svc != null) {

@@ -23,7 +23,8 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
 
     hidden function onTemporalEventInner() as Void {
         var wpRaw = Application.Properties.getValue("weatherProvider");
-        var weatherProvider = wpRaw instanceof Number ? wpRaw as Number : 0;
+        var weatherProvider = ProviderService.normalize(
+            wpRaw instanceof Number ? wpRaw as Number : 0);
 
         if (weatherProvider < 1 || weatherProvider > 6) { return; }
 

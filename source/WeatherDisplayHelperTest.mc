@@ -336,6 +336,10 @@ function testSmartWeatherMissingTransitionErrorSuffix(logger as Test.Logger) as 
         501, 3, [3, now + 40 * 3600, 0], now, 1, 9);
     var legitDry = WeatherDisplayHelper.formatSmartWeatherLine(
         800, 0, [2, now + 40 * 3600, 0], now);
+    // Jan 1 2027 1:25pm device: TMRW CLEAR / OVERCAST E05. Legit
+    // no-transition coverage beats stale forecast E05/E06.
+    var legitDryErr = WeatherDisplayHelper.formatSmartWeatherLineWet(
+        804, 20, [2, now + 40 * 3600, 0], now, 0, 5);
     var wrongKind = WeatherDisplayHelper.formatSmartWeatherLine(
         501, 3, [0, now + 5 * 3600, 80], now);
     var corrupt = WeatherDisplayHelper.formatSmartWeatherLine(
@@ -347,6 +351,7 @@ function testSmartWeatherMissingTransitionErrorSuffix(logger as Test.Logger) as 
         && legitWet.equals("MOD RAIN")
         && legitWetErr.equals("MOD RAIN E09")
         && legitDry.equals("CLEAR")
+        && legitDryErr.equals("OVERCAST")
         && wrongKind.equals("MOD RAIN E05")
         && corrupt.equals("MOD RAIN E05")
         && stored.length() <= 17;

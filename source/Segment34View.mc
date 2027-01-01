@@ -361,7 +361,7 @@ class Segment34View extends WatchUi.WatchFace {
         propBottomFontVariant = p.getValue("bottomFontVariant") as Number;
         propStressDynamicColor = p.getValue("stressDynamicColor") as Boolean;
         var wpRaw = p.getValue("weatherProvider");
-        propWeatherProvider = wpRaw instanceof Number ? wpRaw as Number : 0;
+        propWeatherProvider = ProviderService.normalize(wpRaw instanceof Number ? wpRaw as Number : 0);
 
         theme.resetNightMode(); // force update color theme
         updateColorTheme();
