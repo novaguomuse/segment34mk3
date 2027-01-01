@@ -127,7 +127,7 @@ def check(name, cond, detail=''):
 def main(path):
     d = json.load(open(path))
     schema = {x['key']: x for x in d['settings']}
-    assert len(schema) == 83, len(schema)
+    assert len(schema) == 85, len(schema)
 
     # Schema/defaults cannot poison their own form.
     for k, x in schema.items():
@@ -222,7 +222,8 @@ def main(path):
         ('weatherProvider', 99), ('weatherLine1Shows', 999),
         ('weatherLine2Shows', 999), ('owmRefreshInterval', 0),
         ('owmRefreshInterval', -900), ('owmApiKeyV3', 'k' * 65),
-        ('owmApiKeyV3', 'abc#def'), ('weatherFormat1V3', 'o<c'),
+        ('owmApiKeyV3', 'abc#def'),
+        ('weatherApiKeyV1', 'k' * 65), ('pirateApiKeyV1', 'abc#def'), ('weatherFormat1V3', 'o<c'),
         ('colorOverrideV3', COLORS_HASH),
         ('owmLocationOverrideV3', 'x' * 33),
     ]
@@ -235,7 +236,8 @@ def main(path):
 
     # 11. Changing every category in one save, reopen exact.
     edits = {
-        'weatherProvider': 2, 'owmApiKeyV3': KEY,
+        'weatherProvider': 6, 'owmApiKeyV3': KEY,
+        'weatherApiKeyV1': KEY, 'pirateApiKeyV1': KEY,
         'weatherLine1Shows': 79, 'weatherLine2Shows': 77,
         'colorTheme': 31, 'nightColorTheme': 30,
         'colorOverrideV3': COLORS, 'colorOverride2V3': COLORS,
@@ -263,6 +265,22 @@ def main(path):
     ok, _ = ed.save({'weatherProvider': 0})
     r = ed.reopen()
     check('provider-switch-keeps-key', ok and r['owmApiKeyV3'] == KEY)
+
+    # 14. Alt providers/keys save-reopen, selection preserved blank key.
+    for prov, key_id in ((3, None), (4, None),
+                         (5, 'weatherApiKeyV1'), (6, 'pirateApiKeyV1')):
+        ed = Editor(schema, base)
+        edits = {'weatherProvider': prov}
+        if key_id: edits[key_id] = KEY
+        ok, err = ed.save(edits)
+        r = ed.reopen()
+        check(f'alt-provider-{prov}-save-reopen', ok
+              and r['weatherProvider'] == prov
+              and (key_id is None or r[key_id] == KEY), str(err))
+        ed = Editor(schema, base)
+        ok, err = ed.save({'weatherProvider': prov})
+        check(f'alt-provider-{prov}-blank-key-preserved', ok
+              and ed.reopen()['weatherProvider'] == prov, str(err))
 
     print('settings save simulator ok: editor/sync/SET failure modes '
           'reproduced; schema defaults cannot poison form')

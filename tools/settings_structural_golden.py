@@ -29,7 +29,7 @@ for x in settings:
         assert len(x["defaultValue"]) <= x["configMaxLength"], x["key"]
         assert re.fullmatch(r"[A-Za-z0-9]*", x["defaultValue"]), x["key"]
 by = {x["key"]: x for x in settings}
-assert [o["value"] for o in by["weatherProvider"]["configOptions"]] == [0, 1, 2]
+assert [o["value"] for o in by["weatherProvider"]["configOptions"]] == [0, 1, 2, 3, 4, 5, 6]
 for line in ("weatherLine1Shows", "weatherLine2Shows"):
     vals = [o["value"] for o in by[line]["configOptions"]]
     assert all(v in vals for v in (60, 61, 77, 79)), (line, vals)

@@ -538,6 +538,12 @@
     <string id="settings_openweathermap" scope="settings">OpenWeatherMap (Einrichtung siehe FAQ 5.0.0 auf ludw.github.io/faq)</string>
     <string id="settings_open_meteo" scope="settings">Open-Meteo (kostenlos, kein API-Schlüssel)</string>
     <string id="settings_owm_api_key" scope="settings">OWM-API-Schlüssel</string>
+    <string id="settings_met_norway" scope="settings">MET Norway</string>
+    <string id="settings_nws" scope="settings">NWS (US only)</string>
+    <string id="settings_weatherapi" scope="settings">WeatherAPI.com</string>
+    <string id="settings_pirate" scope="settings">Pirate Weather</string>
+    <string id="settings_weatherapi_key" scope="settings">WeatherAPI.com API key</string>
+    <string id="settings_pirate_key" scope="settings">Pirate Weather API key</string>
     <string id="settings_owm_location_override" scope="settings">Standort überschreiben (lat,lon z. B. 51.5,-0.1 — leer lassen für Garmin-Standort)</string>
     <string id="settings_owm_refresh_interval" scope="settings">Aktualisierungsintervall für Wetter</string>
     <string id="settings_uv_index_clear_sky" scope="settings">UV-Index: klarer Himmel (nur Open-Meteo)</string>

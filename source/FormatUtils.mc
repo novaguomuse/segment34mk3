@@ -117,6 +117,7 @@ function formatSunTime(s as Time.Moment?, width as Number, propIs24H as Boolean,
 
 // Returns [dawn, dusk] as Time.Moment objects, or null if unavailable.
 // dawn = civil dawn (sun at -6°), dusk = civil dusk (sun at -6°).
+(:testonly)
 function getCivilTwilight(lat_deg as Double, sunrise as Time.Moment, sunset as Time.Moment) as Array? {
     return getSolarHorizonEvent(lat_deg, sunrise, sunset, -6.0f);
 }
@@ -130,6 +131,7 @@ function getCivilTwilight(lat_deg as Double, sunrise as Time.Moment, sunset as T
 // NOTE: Not suitable for moon rise/set.
 //
 // Returns null when the event doesn't occur (polar conditions or out-of-range h0).
+(:testonly)
 function getSolarHorizonEvent(lat_deg as Numeric, sunrise as Time.Moment, sunset as Time.Moment, h0_deg as Numeric) as Array? {
     var PI = Math.PI;
     var lat = lat_deg * PI / 180.0;

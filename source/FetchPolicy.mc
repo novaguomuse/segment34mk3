@@ -268,6 +268,7 @@ class FetchPolicy {
     // 3h slots needed from now through tomorrow sleep start.
     // Floor 8 (proven 24h payload), cap 16 to bound payload size.
     // Invalid schedule falls back to proven 8.
+    (:testonly)
     static function forecastSlotCount(now as Number, tzOffsetSec as Number,
             sleepSec as Number, wakeSec as Number) as Number {
         if (sleepSec < 0 || wakeSec < 0 || sleepSec == wakeSec) { return 8; }

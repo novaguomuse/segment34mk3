@@ -31,6 +31,11 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
+### v1.0.22 pending, not uploaded
+- New providers: MET Norway (no key), NWS (US only, no key), WeatherAPI.com (own API key text box), Pirate Weather (own API key text box), alongside Garmin and OpenWeatherMap. Key boxes work like the OWM key box. Blank WeatherAPI/Pirate key keeps that provider selected and shows E01; no silent switch to another provider.
+- Compact text parsers and hourly fetch floor for the new providers to protect background memory, battery, and provider quotas. NWS uses 12-hour forecast periods, so its precipitation transition time is period precision, not hourly. Real WeatherAPI (42,645B, days=2) and Pirate (58,545B, 48 hourly) payloads verified Jan 1 2027 via saved-key connectors; chunked parse covers 46h in 6 and 5 chunks. On-watch fetch, Range and TEXT_PLAIN content-type acceptance still need device proof after upload approval.
+- Memory trim to keep settings-save headroom: CGM reading/age, VO2 trend arrows, recent-activity distance cache, training-status icon color, civil twilight/golden hour fields, wheelchair pushes, solar intensity, battery days, MGRS/accuracy location, and daily counter, weight, and active-calorie fields are blank in this personal beta.
+
 ### v1.0.21
 - Fix Line1 E09 with Line2 transition stored (Dec 31 11:48 LT RAIN DRY 4H): that shape is free fallback cnt=8 partial tomorrow coverage after One Call pagination fails. Retained One Call hourly entries after the first 8 are compact arrays instead of full dictionaries to protect background response-conversion memory; full horizon aligns to tomorrow window end even without a usable sleep schedule; preserved forecast failure detail shows as E09 FCST -403 instead of bare E09.
 

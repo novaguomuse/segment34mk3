@@ -22,22 +22,24 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
     }
 
     hidden function onTemporalEventInner() as Void {
+        var wpRaw = Application.Properties.getValue("weatherProvider");
+        var weatherProvider = wpRaw instanceof Number ? wpRaw as Number : 0;
+
+        if (weatherProvider < 1 || weatherProvider > 6) { return; }
+
+        // OWM requires an API key; Open-Meteo does not.
+        var apiKey = "" as String;
+        if (ProviderService.needsKey(weatherProvider)) {
+            var keyRaw = Application.Properties.getValue(
+                ProviderService.keyProperty(weatherProvider));
+            apiKey = keyRaw instanceof String ? keyRaw as String : "";
+            if (apiKey.length() == 0) { WeatherError.set(1, 0); Background.registerForTemporalEvent(new Time.Moment(Time.now().value() + 900)); return; }
+        }
+
         var resume = FetchPolicy.currentSleepResumeTime(Time.now().value());
         if (resume > 0) {
             Background.registerForTemporalEvent(new Time.Moment(resume));
             return;
-        }
-        var wpRaw = Application.Properties.getValue("weatherProvider");
-        var weatherProvider = wpRaw instanceof Number ? wpRaw as Number : 0;
-
-        if (weatherProvider != 1 && weatherProvider != 2) { return; }
-
-        // OWM requires an API key; Open-Meteo does not.
-        var apiKey = "" as String;
-        if (weatherProvider == 1) {
-            var keyRaw = Application.Properties.getValue("owmApiKeyV3");
-            apiKey = keyRaw instanceof String ? keyRaw as String : "";
-            if (apiKey.length() == 0) { WeatherError.set(1, 0); Background.registerForTemporalEvent(new Time.Moment(Time.now().value() + 900)); return; }
         }
 
         // Resolve location: shared between providers.
@@ -86,16 +88,22 @@ class Segment34ServiceDelegate extends System.ServiceDelegate {
             var service = new OpenWeatherService();
             service.fetchWeather(lat, lon, apiKey, plan[0] as Boolean,
                 plan[1] as Boolean, plan[2] as Boolean);
-        } else if (weatherProvider == 2) {
+        } else if (weatherProvider >= 2) {
             var lastUpdate = Application.Storage.getValue("wx_last_update") as Number?;
-            var interval = FetchPolicy.currentInterval();
+            var interval = weatherProvider == 2
+                ? FetchPolicy.currentInterval()
+                : ProviderService.interval(weatherProvider);
             if (lastUpdate != null && now - (lastUpdate as Number) < interval && !moved) {
                 Background.registerForTemporalEvent(
                     new Time.Moment((lastUpdate as Number) + interval));
                 return;
             }
-            var service = new OpenMeteoService();
-            service.fetchWeather(lat, lon);
+            if (weatherProvider == 2) {
+                WeatherError.set(13, 0);
+            } else {
+                var alt = new ProviderService();
+                alt.fetchWeather(weatherProvider, lat, lon, apiKey);
+            }
         }
     }
 

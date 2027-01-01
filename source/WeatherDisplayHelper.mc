@@ -645,40 +645,10 @@ class WeatherDisplayHelper {
         return "";
     }
 
-    function getNextCivilTwilightEventFormatted(width as Number) as String {
-        var nextCivilTwilightEventArray = getNextCivilTwilightEvent(_w);
-        if (nextCivilTwilightEventArray != null && nextCivilTwilightEventArray.size() == 2) {
-            return formatSunTime(nextCivilTwilightEventArray[0], width, _is24H, _hourFormat);
-        }
-        return "";
-    }
+    function getNextCivilTwilightEventFormatted(width as Number) as String { return ""; }
 
-    function getCivilTwilightFormatted(complicationType as Number, width as Number) as String {
-        if (_w != null) {
-            var loc = (_w as StoredWeather).observationLocationPosition;
-            if (loc != null) {
-                var now = Time.now();
-                var sunrise = Weather.getSunrise(loc, now);
-                var sunset = Weather.getSunset(loc, now);
-                if (sunrise != null && sunset != null) {
-                    var latDeg = loc.toDegrees()[0];
-                    var twilight = getCivilTwilight(latDeg as Double, sunrise, sunset);
-                    if (twilight != null) {
-                        return formatSunTime(complicationType == 63 ? twilight[0] : twilight[1], width, _is24H, _hourFormat);
-                    }
-                }
-            }
-        }
-        return "";
-    }
+    function getCivilTwilightFormatted(complicationType as Number, width as Number) as String { return ""; }
 
     // complicationType 72 = golden hour end (morning), 73 = golden hour start (evening)
-    function getGoldenHourFormatted(complicationType as Number, width as Number) as String {
-        var result = getGoldenHour(_w);
-        if (result != null && result.size() == 2) {
-            var t = (complicationType == 72) ? result[0] : result[1];
-            return formatSunTime(t as Time.Moment?, width, _is24H, _hourFormat);
-        }
-        return "";
-    }
+    function getGoldenHourFormatted(complicationType as Number, width as Number) as String { return ""; }
 }

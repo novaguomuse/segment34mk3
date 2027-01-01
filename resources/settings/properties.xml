@@ -80,6 +80,8 @@
     <property id="weatherProvider" type="number">0</property>
     <property id="owmApiKeyV3" type="string"></property>
     <property id="owmLocationOverrideV3" type="string"></property>
+    <property id="weatherApiKeyV1" type="string"></property>
+    <property id="pirateApiKeyV1" type="string"></property>
     <property id="owmRefreshInterval" type="number">7200</property>
     <property id="uvIndexClearSky" type="boolean">true</property>
 </properties>

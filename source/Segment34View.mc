@@ -360,7 +360,8 @@ class Segment34View extends WatchUi.WatchFace {
         propSmallFontVariant = p.getValue("smallFontVariant") as Number;
         propBottomFontVariant = p.getValue("bottomFontVariant") as Number;
         propStressDynamicColor = p.getValue("stressDynamicColor") as Boolean;
-        propWeatherProvider = p.getValue("weatherProvider") as Number;
+        var wpRaw = p.getValue("weatherProvider");
+        propWeatherProvider = wpRaw instanceof Number ? wpRaw as Number : 0;
 
         theme.resetNightMode(); // force update color theme
         updateColorTheme();
@@ -1302,7 +1303,7 @@ class Segment34View extends WatchUi.WatchFace {
     }
 
     hidden function updateWeather() as Void {
-        if (propWeatherProvider == 1 || propWeatherProvider == 2) {
+        if (propWeatherProvider >= 1 && propWeatherProvider <= 6) {
             // Background service handles fetching; view only reads from Application.Storage.
             wxError = Application.Storage.getValue("wx_error") as String?;
             try { weatherCondition = weatherStorage.read(); } catch(e) {}

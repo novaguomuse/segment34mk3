@@ -44,6 +44,7 @@ function getNextSunEvent(weatherCondition as StoredWeather?) as Lang.Array {
     return [];
 }
 
+(:testonly)
 function getNextCivilTwilightEvent(weatherCondition as StoredWeather?) as Lang.Array {
     var now = Time.now();
     if (weatherCondition != null) {
@@ -88,6 +89,7 @@ function hoursToNextSunEvent(weatherCondition as StoredWeather?) as Lang.String 
 //   goldenHourEnd   = morning time sun rises above +6° (end of morning golden hour)
 //   goldenHourStart = evening time sun descends to +6° (start of evening golden hour)
 // Returns [] if unavailable.
+(:testonly)
 function getGoldenHour(weatherCondition as StoredWeather?) as Lang.Array {
     var now = Time.now();
     if (weatherCondition != null) {

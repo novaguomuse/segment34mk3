@@ -80,9 +80,12 @@ class Segment34App extends Application.AppBase {
     }
 
     hidden function currentWeatherSignature() as String {
+        var provider = safeNumber(
+            Application.Properties.getValue("weatherProvider"), 0);
         return weatherSettingsSignature(
-            safeNumber(Application.Properties.getValue("weatherProvider"), 0),
-            safeString(Application.Properties.getValue("owmApiKeyV3")),
+            provider,
+            safeString(Application.Properties.getValue(
+                ProviderService.keyProperty(provider))),
             safeString(Application.Properties.getValue("owmLocationOverrideV3")),
             safeNumber(Application.Properties.getValue("weatherLine1Shows"), -2),
             safeNumber(Application.Properties.getValue("weatherLine2Shows"), -2),
@@ -115,7 +118,10 @@ class Segment34App extends Application.AppBase {
         var keys = ["current_conditions", "hourly_forecast", "rain_forecast",
             "tomorrow_weather", "wx_error", "wx_error_code", "wx_fcst_diag",
             "wx_last_update",
-            "owm_forecast_last_update", "owm_tomorrow_last_update"];
+            "owm_forecast_last_update", "owm_tomorrow_last_update",
+            "owm_forecast_high", "owm_forecast_low",
+            "owm_full_forecast_attempt",
+            "owm_transition_forecast_attempt", "wx_retry_used"];
         for (var i = 0; i < keys.size(); i++) {
             Application.Storage.deleteValue(keys[i]);
         }
@@ -144,7 +150,12 @@ class Segment34App extends Application.AppBase {
             scheduleEarliestFetch();
             // Blank key after a save: E01 now, not at next fetch.
             // Signature hash:length is 0:0 exactly when key blank.
-            if (signature.find("1|0:0|") == 0) { WeatherError.set(1, 0); }
+            var prov = safeNumber(
+                Application.Properties.getValue("weatherProvider"), 0);
+            if (ProviderService.needsKey(prov)
+                    && signature.find(prov.toString() + "|0:0|") == 0) {
+                WeatherError.set(1, 0);
+            }
         } else {
             // Visual/interval-only save: re-anchor schedule to last
             // update with current interval, no forced download.
@@ -170,7 +181,7 @@ class Segment34App extends Application.AppBase {
 
     hidden function scheduleEarliestFetch() as Void {
         var provider = safeNumber(Application.Properties.getValue("weatherProvider"), 0);
-        if (provider != 1 && provider != 2) {
+        if (provider < 1 || provider > 6) {
             Background.deleteTemporalEvent();
             return;
         }
@@ -210,8 +221,10 @@ class Segment34App extends Application.AppBase {
             } else {
                 FetchPolicy.scheduleAt(now + (plan[3] as Number));
             }
-        } else if (provider == 2) {
-            var interval = FetchPolicy.currentInterval();
+        } else if (provider >= 2) {
+            var interval = provider == 2
+                ? FetchPolicy.currentInterval()
+                : ProviderService.interval(provider);
             var lastUpdate = Application.Storage.getValue("wx_last_update") as Number?;
             if (lastUpdate != null) {
                 var next = (lastUpdate as Number) + interval;
