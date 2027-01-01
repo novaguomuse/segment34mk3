@@ -8,12 +8,14 @@ Private beta: https://apps.garmin.com/apps/7336b24b-5fda-400e-aa13-5290cf3df580
 
 Upstream store listing: https://apps.garmin.com/apps/7f69a012-cfba-4519-879c-92fc556e0644
 
+Garmin listing copy source of truth: `docs/LISTING.md`. Description and What's New each max 4000 characters; run `python3 tools/check_listing_copy.py` and sync Garmin metadata with every upload.
+
 ## Customizations
 
 - Smart weather tomorrow line, 15 characters: precipitation start/end, otherwise condition.
 - Smart weather today line, 17 characters: current condition plus precipitation start/end.
 - Precipitation includes rain, snow, hail, sleet, drizzle, and thunderstorm.
-- OpenWeatherMap provider uses OpenWeatherMap only. No Open-Meteo calls in that path.
+- Providers: Garmin, OpenWeatherMap (own key), MET Norway (no key, hourly fetch floor), NWS (US only, no key, 12-hour periods), Pirate Weather (own key). Open-Meteo is listed but unavailable/stubbed E13. WeatherAPI.com removed in v1.0.23; stale selection migrates to OpenWeatherMap.
 - Everything One Call by default: current endpoint at configured interval, hourly forecast through tomorrow sleep start, conditional 15-minute refinement. Free current/3-hour endpoints only on One Call failure, unavailable, or 500/day code cap.
 - Conditional One Call 15-minute refinement when a precipitation transition is within 2 hours. Fetches only the transition hour, 4 records, 1 call.
 - One Call pages use `cnt=4` from measured payloads: cnt3 3,287B, cnt4 4,231B, cnt5 5,167B, cnt20 19,190B.
@@ -31,8 +33,9 @@ Builds Forerunner 970 release PRG, unit-test PRG, and private beta IQ with Conne
 
 ## Changelog
 
-### v1.0.23 pending, not uploaded
+### v1.0.23
 - Fix Jan 1 2027 1:25pm TMRW CLEAR / OVERCAST E05: legit no-transition forecast coverage now beats stale forecast E05/E06 on Line2; other root errors still show. Alt-provider Range chunks halved to 4KB to protect background response-conversion memory; Pirate request excludes daily/flags.
+- Garmin listing copy synced in `docs/LISTING.md`: Description 3398/4000 characters, What's New 1137/4000 characters, checker `tools/check_listing_copy.py`. Metadata paste/verification pending approval.
 - WeatherAPI.com provider removed entirely (selector, key box, parser, tests, docs). Other provider IDs unchanged (Pirate stays 6); a stale WeatherAPI selection (5) migrates safely to OpenWeatherMap, no trap, error clears on fetch/save.
 
 ### v1.0.22
